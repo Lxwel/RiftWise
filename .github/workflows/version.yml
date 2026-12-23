@@ -1,0 +1,66 @@
+# Teste chaque envoi sur un vrai Windows. Si le numéro de version de package.json est nouveau, publie l'installeur :
+# les Riftwise déjà installés le téléchargent tout seuls.
+name: Tests et version
+on:
+  push: { branches: [main] }
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: { group: version-${{ github.ref }}, cancel-in-progress: false }
+
+jobs:
+  tests:
+    runs-on: windows-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      nouvelle: ${{ steps.v.outputs.nouvelle }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm test
+      - id: v
+        name: Version déjà publiée ?
+        shell: bash
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          V=$(node -p "require('./package.json').version")
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          if gh release view "v$V" --json isDraft --jq .isDraft 2>/dev/null | grep -q false; then echo "nouvelle=non" >> "$GITHUB_OUTPUT"; else echo "nouvelle=oui" >> "$GITHUB_OUTPUT"; fi
+
+  publication:
+    needs: tests
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.tests.outputs.nouvelle == 'oui'
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - name: Fabrique l'installeur
+        run: npx electron-builder --win nsis --x64 --publish never
+      - name: Installe puis ouvre l'appli
+        shell: pwsh
+        run: |
+          Start-Process -Wait "dist\Riftwise-Installation.exe" "/S"
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter Riftwise.exe | Select-Object -First 1
+          if (-not $exe) { throw "Riftwise.exe introuvable après installation" }
+          $env:FAILLE_DATA_DIR = "$env:RUNNER_TEMP\donnees"
+          $p = Start-Process $exe.FullName -PassThru
+          Start-Sleep 25
+          if ($p.HasExited) { throw "L'appli s'est fermée toute seule (code $($p.ExitCode))" }
+          if (-not (Test-Path "$env:FAILLE_DATA_DIR\riftwise.db")) { throw "La base de données n'a pas été créée" }
+          if (-not (Test-Path "$env:FAILLE_DATA_DIR\ddragon")) { throw "Les données du jeu n'ont pas été téléchargées" }
+          Get-Process Riftwise -ErrorAction SilentlyContinue | Stop-Process -Force
+          Write-Host "OK : installée, ouverte et active depuis $($exe.FullName)"
+      - name: Publie la version
+        shell: bash
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          V="v${{ needs.tests.outputs.version }}"
+          gh release delete "$V" --yes 2>/dev/null || true
+          gh release create "$V" dist/Riftwise-Installation.exe dist/Riftwise-Installation.exe.blockmap dist/latest.yml --target "$GITHUB_SHA" --title "Riftwise ${V#v}" --notes "Télécharge **Riftwise-Installation.exe**. Si Riftwise est déjà installé, il se met à jour tout seul."

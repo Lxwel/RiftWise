@@ -1,0 +1,76 @@
+{
+  "name": "riftwise",
+  "productName": "Riftwise",
+  "version": "0.4.0",
+  "description": "Assistant League of Legends : draft, tableau de bord en jeu et analyse d'après-match, via les API locales de Riot.",
+  "type": "module",
+  "main": "electron/main.js",
+  "private": true,
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "electron .",
+    "demo": "electron . --demo",
+    "web": "node server/index.js",
+    "web:demo": "node server/index.js --demo",
+    "simulateur": "node tools/simulator.js",
+    "test": "node --test test/*.test.js",
+    "exe": "electron-builder --win nsis --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron-builder": "^26.18.0",
+    "electron": "45.8.2"
+  },
+  "author": "Riftwise",
+  "build": {
+    "appId": "app.riftwise.desktop",
+    "productName": "Riftwise",
+    "copyright": "Projet personnel, non affilié à Riot Games",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "electron/**",
+      "server/**",
+      "ui/**",
+      "package.json"
+    ],
+    "electronLanguages": [
+      "fr",
+      "en-US"
+    ],
+    "compression": "maximum",
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "build/icon.ico",
+      "signAndEditExecutable": true
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "Lxwel",
+        "repo": "RiftWise"
+      }
+    ],
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": "always",
+      "runAfterFinish": true,
+      "artifactName": "Riftwise-Installation.${ext}",
+      "deleteAppDataOnUninstall": false,
+      "include": "build/installer.nsh"
+    }
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Lxwel/RiftWise.git"
+  }
+}

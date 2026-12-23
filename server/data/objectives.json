@@ -1,0 +1,15 @@
+{
+  "_note": "Temps en secondes. Vérifiés pour la saison 2026 (depuis le patch 26.1). À modifier ici si un patch change les timers.",
+  "CLASSIC": {
+    "dragon": { "first": 300, "respawn": 300, "elder": 360, "soulAt": 4 },
+    "grubs":  { "first": 480, "despawn": 885, "count": 3 },
+    "herald": { "first": 900, "despawn": 1185 },
+    "baron":  { "first": 1200, "respawn": 360, "buff": 180 },
+    "inhib":  { "respawn": 300 }
+  },
+  "SWIFTPLAY": {
+    "dragon": { "first": 300, "respawn": 300, "elder": 360, "maxElemental": 2, "elderFirst": 900 },
+    "baron":  { "first": 720, "respawn": 360, "buff": 180 },
+    "inhib":  { "respawn": 300 }
+  }
+}
