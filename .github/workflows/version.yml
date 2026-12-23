@@ -66,3 +66,45 @@ jobs:
           V="v${{ needs.tests.outputs.version }}"
           gh release delete "$V" --yes 2>/dev/null || true
           gh release create "$V" dist/Riftwise-Installation.exe dist/Riftwise-Installation.exe.blockmap dist/latest.yml --target "$GITHUB_SHA" --title "Riftwise ${V#v}" --notes "Télécharge **Riftwise-Installation.exe**. Si Riftwise est déjà installé, il se met à jour tout seul."
+
+  # Installe la version précédente et vérifie qu'elle passe toute seule à la nouvelle, en gardant les données.
+  mise-a-jour:
+    needs: [tests, publication]
+    runs-on: windows-latest
+    steps:
+      - name: La version précédente se met à jour toute seule
+        shell: pwsh
+        env:
+          GH_TOKEN: "${{ github.token }}"
+          GH_REPO: "${{ github.repository }}"
+          NOUVELLE: "${{ needs.tests.outputs.version }}"
+        run: |
+          $ancienne = gh release list --limit 20 --json tagName --jq '.[].tagName' | Where-Object { $_ -ne "v$env:NOUVELLE" } | Select-Object -First 1
+          if (-not $ancienne) { Write-Host "Première version publiée : rien à comparer."; exit 0 }
+          gh release download $ancienne --pattern "Riftwise-Installation.exe" --dir ancienne
+          Start-Process -Wait "ancienne\Riftwise-Installation.exe" "/S"
+          $exe = "$env:LOCALAPPDATA\Programs\riftwise\Riftwise.exe"
+          function Version { try { (Get-Item $exe -ErrorAction Stop).VersionInfo.ProductVersion -replace '^(\d+\.\d+\.\d+).*', '$1' } catch { '' } }
+          $avant = Version
+          Write-Host "Installée : $avant"
+          if ("v$avant" -ne $ancienne) { throw "Version de départ inattendue : $avant" }
+
+          $env:FAILLE_DATA_DIR = "$env:RUNNER_TEMP\donnees"
+          New-Item -ItemType Directory -Force $env:FAILLE_DATA_DIR | Out-Null
+          Set-Content "$env:FAILLE_DATA_DIR\temoin.txt" "à garder"
+          $p = Start-Process $exe -PassThru
+          $pret = $false
+          foreach ($i in 1..60) {
+            Start-Sleep 5
+            $info = "$env:LOCALAPPDATA\riftwise-updater\pending\update-info.json"
+            if (Test-Path $info) { $pret = $true; break }
+          }
+          if (-not $pret) { throw "La nouvelle version n'a pas été téléchargée" }
+          Write-Host "Nouvelle version téléchargée, fermeture de l'appli."
+          Start-Sleep 10
+          $p.Refresh(); if (-not $p.CloseMainWindow()) { throw "La fenêtre n'a pas pu être fermée" }
+          foreach ($i in 1..36) { Start-Sleep 5; if ((Version) -eq $env:NOUVELLE) { break } }
+          $apres = Version
+          if ($apres -ne $env:NOUVELLE) { throw "Toujours en $apres au lieu de $env:NOUVELLE" }
+          if (-not (Test-Path "$env:FAILLE_DATA_DIR\riftwise.db") -or -not (Test-Path "$env:FAILLE_DATA_DIR\temoin.txt")) { throw "Des données ont disparu" }
+          Write-Host "OK : passée de $avant à $apres toute seule, données conservées."
