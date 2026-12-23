@@ -2,6 +2,7 @@ import { objectiveState, DRAKES } from '../engine/objectives.js';
 import { teamGold, laneOf } from './normalize.js';
 import { respawnTime } from './time.js';
 import { coachReport } from '../coach/report.js';
+import { gamePlan } from '../engine/gameplan.js';
 import { clamp, kGold, round1, signed, sum } from '../util.js';
 
 export { respawnTime };
@@ -14,7 +15,7 @@ const EPIC = ['dragon', 'baron', 'herald', 'grub'];
 const fr = (v) => String(round1(v)).replace('.', ',');
 const dist = (a, b) => (a?.x === undefined || b?.x === undefined ? null : Math.hypot(a.x - b.x, a.y - b.y));
 
-export function analyze(M, dd) {
+export function analyze(M, dd, { level = { key: 'bas', label: 'Fer à Or', from: '' } } = {}) {
   const me = M.parts.find((p) => p.id === M.me);
   const base = {
     id: M.id, source: M.source, date: M.date, duration: M.duration, queue: M.queue, mode: M.mode, patch: M.patch, win: M.win,
@@ -142,6 +143,21 @@ export function analyze(M, dd) {
     return { t: k.t, seconds: Math.round(after - k.t), gained, used: gained >= 8 };
   }) : [];
 
+  // ---------- Plan d'avant-partie contre ce qui s'est passé (jungle) ----------
+  let planned = null;
+  if (me.role === 'jungle' && gank) {
+    const slots = (l) => Object.fromEntries(l.filter((p) => p.role).map((p) => [p.role.toUpperCase(), dd.champ(p.champ.key)]));
+    const p = gamePlan({ role: 'JUNGLE', me: dd.champ(me.champ.key), ally: slots(allies), foe: slots(foes), mode: M.mode, level });
+    if (p?.first) {
+      const L = { top: 'le haut', middle: 'le milieu', bottom: 'le bas' }; const lane = p.first.lane.toLowerCase(); const by = Object.fromEntries(lanes.map((l) => [l.lane, l])); const total = sum(lanes, (l) => l.ourGanks);
+      const most = [...lanes].sort((a, b) => b.ourGanks - a.ourGanks)[0]; const on = by[lane]; const followed = total ? on.ourGanks > 0 && on.ourGanks === most.ourGanks : null;
+      planned = { lane, why: p.first.why, followed, ganks: on.ourGanks, total,
+        text: !total ? `Le plan était de jouer ${L[lane]}. Aucun gank n'a donné de kill avant 14 min : difficile de dire si la voie était la bonne.`
+          : followed ? `Le plan était de jouer ${L[lane]}, et c'est là que tes ganks ont payé (${on.ourGanks} sur ${total}). ${on.diff10 >= 0 ? `Cette voie était à ${signed(on.diff10)} or à 10 min.` : `Cette voie restait pourtant à ${signed(on.diff10)} or à 10 min : l'aide n'a pas suffi.`}`
+            : `Le plan était de jouer ${L[lane]}. Tes ganks réussis sont surtout allés vers ${L[most.lane]} (${most.ourGanks} sur ${total}). ${gank.best === most.lane ? 'Après coup, c\'était aussi la voie la plus jouable : bon choix de t\'adapter.' : gank.best === lane ? `Après coup, ${L[lane]} restait la meilleure voie à jouer.` : `Après coup, la voie la plus jouable était ${L[gank.best]}.`}` };
+    }
+  }
+
   // ---------- Cibles prioritaires ----------
   const totalDmg = sum(foes, (p) => p.dmg || 0); const totalGold = sum(foes, (p) => p.gold || 0) || 1;
   const targets = foes.map((p) => {
@@ -187,7 +203,7 @@ export function analyze(M, dd) {
   if (vOpp && vMin > vOpp * 1.2) strengths.push('Plus de vision que ton adversaire direct.');
 
   return {
-    ...base, opponent: opp && pub(opp), series, axes, moments, windows, phases, gank, invades: me.role === 'jungle' ? invades : [], targets, coach, strengths,
+    ...base, opponent: opp && pub(opp), series, axes, moments, windows, phases, gank, planned, invades: me.role === 'jungle' ? invades : [], targets, coach, strengths,
     events: M.events.filter((e) => EPIC.includes(e.type) || e.type === 'tower' || e.type === 'inhib').map((e) => ({ t: e.t, type: e.type, name: OBJ[e.type].name, ours: mine(e) })),
   };
 }

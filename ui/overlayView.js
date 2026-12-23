@@ -1,3 +1,4 @@
+import { planOverlay } from './planView.js';
 import { champ, esc, ic, mmss, sg, spell } from './lib.js';
 
 /** Têtes d'objectifs dessinées pour Riftwise. */
@@ -28,7 +29,8 @@ export function overlayHtml(m, o, coach = { why: true }) {
     ${(m.warnings || []).map((w) => `<div class="ov-warn">${ic('warn')}<span>${esc(w.text)}</span></div>`).join('')}
     ${o.objectives && (j?.at || j?.dead) ? `<div class="ov-jgl ${hot ? 'hot' : ''}">${j.champ.id ? `<img src="/dd/champion/${esc(j.champ.id)}.png" alt="">` : ''}<div><b>${esc(j.champ.name)}</b> <span>Jungle adverse</span><p>${j.dead ? `Mort, retour dans <em>${mmss(j.respawn)}</em>` : `${esc(j.what.charAt(0).toUpperCase() + j.what.slice(1))}${j.where ? ` ${esc(j.where)}` : ''}, il y a <em>${mmss(j.ago)}</em>`}</p></div></div>` : ''}
     ${o.objectives ? `<div class="ov-two"><div class="gold-box ${diff < 0 ? 'neg' : ''}"><small>Écart d'or d'objets</small><strong>${sg(diff)}</strong>${spark(m.spark)}</div><div><small>Axe de travail</small><p>${m.reminder ? esc(m.reminder) : m.focusTitle ? esc(m.focusTitle) : next ? `Prochain rendez-vous : ${esc(SHORT[next.key] || next.name)} à ${mmss(next.at ?? m.time + next.in)}` : 'Aucun axe choisi'}</p></div></div>` : ''}
-    ${o.choices && c ? `<div class="ov-tips"><div class="ov-h">${ic('bulb')}Conseils<span>${esc(c.title)}</span></div>${c.options.slice(0, 2).map((x) => `<div class="tip-l">${ic('chev')}<p><b>${esc(x.label)}</b> : ${esc(x.how)}</p></div>`).join('')}${coach.why && c.why ? `<p class="why"><b>Pourquoi ?</b> ${esc(c.why)}</p>` : ''}</div>` : ''}
+    ${o.choices && m.plan ? planOverlay(m.plan, m.time, coach.why, Boolean(c) && c.weight >= 60) : ''}
+    ${o.choices && c && (!m.plan || c.weight >= 60) ? `<div class="ov-tips"><div class="ov-h">${ic('bulb')}À toi de choisir<span>${esc(c.title)}</span></div>${c.options.slice(0, 2).map((x) => `<div class="tip-l">${ic('chev')}<p><b>${esc(x.label)}</b> si ${esc(x.when || x.how)}</p></div>`).join('')}${coach.why && c.why && !m.plan ? `<p class="why"><b>Pourquoi ?</b> ${esc(c.why)}</p>` : ''}</div>` : ''}
     ${o.spells && m.spells ? `<div class="ov-sp">${m.spells.map((f) => `<div class="foe">${champ(f.champ, 'eux')}${f.spells.map((x, i) => (x?.trackable ? `<button class="sp ${x.left ? 'on' : ''}" data-key="${esc(f.key)}" data-slot="${i}">${spell(x)}<span class="num">${x.left ? mmss(x.left) : 'prêt ?'}</span></button>` : '<span></span>')).join('')}</div>`).join('')}</div>` : ''}
     </div>`}${o.locked ? '' : '<i class="corner" title="Tirer pour changer la taille"></i>'}</div></div>`;
 }
@@ -37,6 +39,6 @@ export function overlayHtml(m, o, coach = { why: true }) {
 export const SAMPLE = {
   time: 997, myTeam: 'A', ours: { itemGold: 21200 }, theirs: { itemGold: 20000 }, reminder: null, spells: null, spark: [-300, -150, 200, 100, 420, 700, 560, 900, 1200],
   objectives: [{ key: 'dragon', name: 'Dragon', state: 'soon', in: 95 }, { key: 'herald', name: 'Héraut', state: 'up', in: 0 }, { key: 'baron', name: 'Baron Nashor', state: 'soon', in: 203 }],
-  jungler: { champ: { name: 'Nocturne', id: 'Nocturne' }, at: 1, what: 'kill sur Jinx', where: 'en bas', ago: 40 }, warnings: [{ text: '1,6k or en poche, Dragon dans 1:35' }],
-  choices: [{ title: 'Dragon dans 1:35', why: 'La première équipe en place choisit le combat.', options: [{ label: 'Contester à cinq', how: 'pousse la vague proche, pose la vision, arrivez ensemble' }, { label: 'Échanger', how: 'pars vers la tour ou les camps à l\'opposé' }] }],
+  jungler: { champ: { name: 'Nocturne', id: 'Nocturne' }, at: 1, what: 'kill sur Jinx', where: 'en bas', ago: 40 }, warnings: [{ text: '1,6k or en poche, Dragon dans 1:35' }], choices: [],
+  plan: { role: 'JUNGLE', first: { lane: 'BOTTOM' }, then: { lane: 'TOP' }, phases: [{ from: 0, to: null, title: 'Joue le bas', do: 'Va en bas dès que l\'adversaire a dépassé le milieu de la voie. Après un kill : Dragon avec ceux qui sont déjà là.', why: 'Leona a de quoi bloquer la cible : le gank est plus facile à réussir.', or: 'Si la vague est collée à la tour adverse, passe ton tour : camps, ou gank en haut.' }] },
 };

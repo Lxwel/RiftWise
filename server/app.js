@@ -7,7 +7,8 @@ import { Lcu } from './sources/lcu.js';
 import { RiotApi } from './sources/riotApi.js';
 import { buildLive } from './engine/liveModel.js';
 import { SpellTracker } from './engine/spells.js';
-import { liveChoices } from './engine/choices.js';
+import { laneFacts, liveChoices } from './engine/choices.js';
+import { gamePlan, levelOf } from './engine/gameplan.js';
 import { MainsStore, summarize } from './engine/mains.js';
 import { liveWarnings } from './engine/warnings.js';
 import { Store } from './store.js';
@@ -73,10 +74,20 @@ export class App extends EventEmitter {
     const isNew = !this.live || raw.gameData.gameTime < this.live.time - 30;
     this.misses = 0;
     if (isNew) { this.tracker.reset(); this.spark = []; await this.#readFlow(); }
-    this.live = buildLive(raw, this.dd);
+    this.live = buildLive(raw, this.dd); this.#planLive();
     if (!this.spark.length || this.live.time - this.spark.at(-1)[0] >= 15) this.spark = [...this.spark, [Math.round(this.live.time), this.live.ours.itemGold - this.live.theirs.itemGold]].slice(-24);
     this.recorder.push(this.live, { gameId: this.flow.gameId });
     this.changed();
+  }
+
+  get level() { return levelOf(this.profile, this.settings.value.coach.level); }
+
+  /** Plan de la partie, établi sur les seuls champions. Il ne change plus ensuite, sauf si tu changes le niveau des conseils. */
+  #planLive() {
+    const m = this.live; const slots = (ally) => Object.fromEntries(m.players.filter((p) => p.ally === ally && p.role).map((p) => [p.role, this.dd.champ(p.champ.key)]));
+    const key = JSON.stringify([m.players.map((p) => [p.champ.key, p.role, p.ally]), this.level.key, m.me?.key]);
+    if (key === this.planKey) return; this.planKey = key;
+    this.gamePlan = m.map === 11 && m.me ? gamePlan({ role: m.me.role, me: this.dd.champ(m.me.champ.key), ally: slots(true), foe: slots(false), team: m.myTeam, mode: m.mode, level: this.level, meta: this.meta }) : null;
   }
 
   async #readFlow() {
@@ -148,7 +159,11 @@ export class App extends EventEmitter {
     const s = suggest(d, role, this.dd, this.meta, { positions: this.positions, mastery: this.mastery });
     const locked = Boolean(d.me?.locked && d.me.champ); const focusKey = focusOf(this.choice, d.me, s.picks);
     const plan = focusKey ? await this.plan(focusKey, role, d) : null;
-    return { ...d, role, ...s, locked, picks: locked ? [] : s.picks, plan, needs: needs(d.enemies, this.dd).map(({ match, ...n }) => n), matches: this.meta.data.matches, comp: await this.comp(d.allies, focusKey) };
+    const slots = (l) => Object.fromEntries(l.filter((p) => p.champ && p.role).map((p) => [p.role.toUpperCase(), this.dd.champ(p.champ.key)]));
+    const mates = slots(d.allies.filter((a) => !a.me)); const foes = slots(d.enemies); const mine = focusKey && this.dd.champ(focusKey);
+    const game = mine ? gamePlan({ role: role.toUpperCase(), me: mine, ally: { ...mates, [role.toUpperCase()]: mine }, foe: foes, level: this.level, meta: this.meta }) : null;
+    if (game) game.partial = Object.keys(mates).length < 4 || Object.keys(foes).length < 5;
+    return { ...d, game, role, ...s, locked, picks: locked ? [] : s.picks, plan, needs: needs(d.enemies, this.dd).map(({ match, ...n }) => n), matches: this.meta.data.matches, comp: await this.comp(d.allies, focusKey) };
   }
 
   async comp(allies, focusKey) {
@@ -237,7 +252,7 @@ export class App extends EventEmitter {
       if (raw) { M = fromLcu(raw.game, raw.timeline, raw.me, this.dd, this.recorder.byGame(id)); queueId = raw.game.queueId; }
     }
     if (!M) throw new Error('Partie introuvable. Ouvre le client League pour charger ton historique.');
-    const a = analyze(M, this.dd);
+    const a = analyze(M, this.dd, { level: this.level });
     if (!a.unsupported || M.frames.length >= 4 || M.map !== 11) this.store.save(a, { account: this.profile?.id, queueId, engine: ENGINE }); // une chronologie pas encore prête sera redemandée
     return a;
   }
@@ -336,7 +351,7 @@ export class App extends EventEmitter {
       demo: this.demo,
       status: { patch: this.dd.version, ready: this.dd.ready, dataError: this.dd.ready ? null : this.dd.error, client: Boolean(this.phase), phase: this.phase, inGame: Boolean(m) },
       live: m && {
-        ...m, events: m.events.slice(-30), custom: this.flow.isCustom, choices: liveChoices(m), reminder: reminder(m, this.settings.value.focus), warnings: this.settings.value.coach.warnings ? liveWarnings(m) : [], spark: this.spark.map((x) => x[1]), focusTitle: this.settings.value.focus.enabled ? EXERCISES[this.settings.value.focus.key]?.goal || null : null, spellsAllowed: this.spellsAllowed,
+        ...m, events: m.events.slice(-30), custom: this.flow.isCustom, plan: this.gamePlan, lanes: laneFacts(m), choices: liveChoices(m, this.level.key), reminder: reminder(m, this.settings.value.focus), warnings: this.settings.value.coach.warnings ? liveWarnings(m) : [], spark: this.spark.map((x) => x[1]), focusTitle: this.settings.value.focus.enabled ? EXERCISES[this.settings.value.focus.key]?.goal || null : null, spellsAllowed: this.spellsAllowed,
         spells: this.spellsAllowed ? this.tracker.view(m.players, m.time, this.dd) : null,
       },
       profile: this.profile && { name: this.settings.value.prenom || this.profile.name, solo: this.profile.solo, flex: this.profile.flex, lp: this.profile.lp },

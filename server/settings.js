@@ -3,6 +3,7 @@ import os from 'node:os';
 import crypto from 'node:crypto';
 import { readJson, writeJson } from './util.js';
 import { REMINDERS } from './engine/reminders.js';
+import { LEVELS } from './engine/gameplan.js';
 
 export const DEFAULTS = {
   platform: 'euw1',
@@ -13,7 +14,7 @@ export const DEFAULTS = {
   focus: { enabled: false, key: 'overextend' }, // rappels en jeu sur un axe de travail
   lan: false, // affichage sur un autre appareil du réseau local
   lanCode: '',
-  coach: { warnings: true, why: true }, // réglages du coaching en jeu
+  coach: { warnings: true, why: true, level: 'auto' }, // réglages du coaching en jeu
   overlay: { enabled: true, x: 24, y: 160, opacity: 0.92, scale: 0.85, locked: false, compact: false, objectives: true, choices: true, spells: true },
   hotkeys: {
     overlayToggle: 'Ctrl+Shift+O',
@@ -57,6 +58,7 @@ export class Settings {
     if (str(patch.lockfile, 500) !== undefined) v.lockfile = str(patch.lockfile, 500);
     if (str(patch.prenom, 30) !== undefined) v.prenom = str(patch.prenom, 30);
     if (patch.coach) for (const k of ['warnings', 'why']) if (typeof patch.coach[k] === 'boolean') v.coach[k] = patch.coach[k];
+    if (LEVELS.includes(patch.coach?.level)) v.coach.level = patch.coach.level;
     if (patch.focus) {
       if (typeof patch.focus.enabled === 'boolean') v.focus.enabled = patch.focus.enabled;
       if (patch.focus.key in REMINDERS) v.focus.key = patch.focus.key;

@@ -8,7 +8,8 @@ const DAY = 86400000;
  * Déroulé : 60 s de sélection, puis une partie en accéléré, puis l'écran de fin ; et ça recommence.
  */
 export function createSimulator({ speed = 6, mode = 'PRACTICETOOL', startAt = 200, draftSeconds = 60, now = Date.now } = {}) {
-  let round = 0; let began = 0; let phase = 'ChampSelect'; let since = now(); let G = generateGame(4242, { meChamp: 'Ahri', minutes: 30 });
+  let round = 0; let began = 0; let phase = 'ChampSelect'; let since = now(); const as = process.env.FAILLE_SIM_ROLE ? { meRole: process.env.FAILLE_SIM_ROLE, meChamp: process.env.FAILLE_SIM_CHAMP || null } : null;
+  let G = generateGame(4242, { meChamp: 'Ahri', minutes: 30, ...as });
   const patch = process.env.FAILLE_SIM_PATCH || '16.24';
   const past = Array.from({ length: Number(process.env.FAILLE_SIM_PAST) || 24 }, (_, i) => ({ id: 7000000100 - i, date: now() - DAY * 0.4 * (i + 1), G: generateGame(900 + i * 17, { meChamp: ['Ahri', 'Syndra', 'Orianna'][i % 3], patch, bias: i % 3 === 0 ? -0.5 : 0.2 }) }));
   const runes = []; const itemSets = { accountId: 1, timestamp: 1, itemSets: [{ uid: 'perso', title: 'Mes objets', associatedChampions: [103], blocks: [] }] };
@@ -16,7 +17,7 @@ export function createSimulator({ speed = 6, mode = 'PRACTICETOOL', startAt = 20
     const dt = (now() - since) / 1000;
     if (phase === 'ChampSelect' && dt > draftSeconds) { phase = 'InProgress'; since = now(); began = since; }
     else if (phase === 'InProgress' && startAt + dt * speed > G.duration + 20) { past.unshift({ id: 7000000101 + round, date: began || now(), G }); phase = 'EndOfGame'; since = now(); }
-    else if (phase === 'EndOfGame' && dt > 45) { round += 1; G = generateGame(4242 + round * 13, { meChamp: ['Syndra', 'Orianna', 'Ahri'][round % 3] }); phase = 'ChampSelect'; since = now(); }
+    else if (phase === 'EndOfGame' && dt > 45) { round += 1; G = generateGame(4242 + round * 13, { meChamp: ['Syndra', 'Orianna', 'Ahri'][round % 3], ...as }); phase = 'ChampSelect'; since = now(); }
     return (now() - since) / 1000;
   };
   const session = (dt) => {

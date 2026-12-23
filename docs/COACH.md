@@ -60,3 +60,13 @@ Riot ne valide explicitement que les overlays de données statiques pour les cl�
 ## Étape suivante : replays
 
 Le format des fichiers `.rofl` n'est pas documenté par Riot : pas d'analyse automatique du fichier. En revanche, l'API Replay officielle permet d'ouvrir un replay et de sauter à un instant. Elle demande `EnableReplayApi=1` dans `game.cfg`. Usage prévu : un bouton « Revoir » sur chaque mort non jugée.
+
+## Plan de partie (`server/engine/gameplan.js`)
+
+Quelle voie jouer, pourquoi, étape par étape, avec une option « Sinon » et la condition pour changer d'avis.
+
+- **Entrées :** les champions et leurs postes, ton poste, ton rang, l'horloge. **Rien de l'état de la partie.** Riot n'accepte pas les applis qui dictent une action à partir de la partie en cours (« leur haut est en retard, va le ganker »). Un test vérifie que le plan reste identique du début à la fin.
+- **Fiches champions** (`server/data/champions.json`) : écrites à la main. Ce sont des repères, pas des statistiques. Un champion absent d'une liste n'y sert d'argument pour rien.
+- **Niveau :** Fer à Or, Platine et Émeraude, Diamant et plus. Il suit ton propre rang, car le matchmaking réunit des joueurs proches. Les rangs adverses ne sont pas cherchés. Réglage manuel possible.
+- **En direct** (`choices.js`) : au moins deux options selon le poste et le niveau, chacune avec la situation où elle se justifie. Au niveau Fer à Or, aucune ne suppose que l'équipe suive.
+- **Après la partie :** en jungle, l'analyse compare le plan à tes ganks réussis et à la voie qui s'est révélée la plus jouable.

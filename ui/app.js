@@ -101,7 +101,7 @@ document.addEventListener('submit', async (e) => {
   try {
     await api('/api/settings', {
       platform: f.get('platform'), crawlTier: f.get('crawlTier'), lockfile: f.get('lockfile'), ...(f.get('riotKey') && { riotKey: f.get('riotKey') }),
-      prenom: f.get('prenom'), coach: { warnings: f.get('c-warnings') !== null, why: f.get('c-why') !== null },
+      prenom: f.get('prenom'), coach: { warnings: f.get('c-warnings') !== null, why: f.get('c-why') !== null, level: f.get('c-level') },
       hotkeys: { overlayToggle: f.get('overlayToggle'), overlayEdit: f.get('overlayEdit'), flash: [0, 1, 2, 3, 4].map((i) => f.get(`flash${i}`)), other: [0, 1, 2, 3, 4].map((i) => f.get(`other${i}`)) },
     }); toast('Réglages enregistrés.'); render(true);
   } catch (err) { toast(err.message); }

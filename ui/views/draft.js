@@ -1,3 +1,4 @@
+import { planCard } from '../planView.js';
 import { champ, item, esc, ic, pct, nf, ROLE, ROLES, rune, spell, top } from '../lib.js';
 
 const slots = (list, cls, title) => `<div class="card"><h2 style="margin-bottom:10px">${title}</h2>${[...list].sort((a, b) => (ROLES.indexOf(a.role) + 6) % 6 - (ROLES.indexOf(b.role) + 6) % 6).map((p) => `<div class="pickrow ${p.me ? 'mine' : ''}"><span>${p.role ? ROLE[p.role] : '?'}</span>${champ(p.champ, cls)}<span>${p.champ ? esc(p.champ.name) : '<span class="soft">En attente</span>'}${p.me ? ' <span class="soft">(toi)</span>' : ''}${p.champ && !p.locked ? ' <span class="small soft">pas encore validé</span>' : ''}</span></div>`).join('')}</div>`;
@@ -53,16 +54,16 @@ export function draft(s, ui) {
   const teams = (x) => `<div class="grid two">${slots(x.allies, 'nous', 'Ton équipe')}${slots(x.enemies, 'eux', 'Adversaires')}</div>${comp(x.comp)}`;
   if (d?.locked) {
     const r = ROLE[d.plan?.role || d.role].toLowerCase();
-    return `${top(`${esc(d.me.champ.name)}, ${r}`, 'Ton champion est validé. Prépare tes runes et repère ce qui compte contre leur équipe.')}${mains(d, s, ui)}${plan(d, can)}<div style="height:14px"></div>${teams(d)}${ults(ui)}`;
+    return `${top(`${esc(d.me.champ.name)}, ${r}`, 'Ton champion est validé. Prépare tes runes et repère ce qui compte contre leur équipe.')}${mains(d, s, ui)}${d.game ? `<div style="height:14px"></div>${planCard(d.game)}` : ''}${plan(d, can)}<div style="height:14px"></div>${teams(d)}${ults(ui)}`;
   }
   if (d) return `${top(d.myTurn === 'pick' ? 'À toi de choisir' : d.myTurn === 'ban' ? 'À toi de bannir' : 'Sélection en cours', 'Les postes adverses sont déduits des champions choisis.', roleSelect(d.role))}
       ${d.bans.length ? `<div class="row" style="margin-bottom:14px"><span class="soft small">Bannis</span>${d.bans.map((b) => champ(b, 's dead')).join('')}</div>` : ''}
-      ${teams(d)}${picks(d)}${mains(d, s, ui)}${plan(d, can)}${ults(ui)}`;
+      ${teams(d)}${picks(d)}${d.game ? `<div style="height:14px"></div>${planCard(d.game)}` : ''}${mains(d, s, ui)}${plan(d, can)}${ults(ui)}`;
   const m = ui.manual; const by = Object.fromEntries((ui.champions || []).map((c) => [c.name.toLowerCase(), c]));
   const field = (side, r) => { const mine = side === 'a' && r === m.role; const k = `${side}-${r}`; const v = m.slots[k] || ''; return `<label class="pickrow ${mine ? 'mine' : ''}"><span>${ROLE[r]}</span>${champ(by[v.trim().toLowerCase()], side === 'a' ? 'nous' : 'eux')}<input list="champs" data-act="slot" data-k="${k}" value="${esc(v)}" placeholder="${mine ? 'Toi : laisse vide pour des idées' : 'Champion'}" autocomplete="off"></label>`; };
   const col = (side, title) => `<div><h2 style="margin:0 0 10px 8px">${title}</h2>${ROLES.map((r) => field(side, r)).join('')}</div>`;
   return `${top('Préparer une sélection', 'Renseigne ton équipe et les adversaires pour une analyse, des synergies et des conseils de draft.', roleSelect(m.role))}
     <datalist id="champs">${(ui.champions || []).map((c) => `<option value="${esc(c.name)}">`).join('')}</datalist>
     <div class="card"><div class="grid two" style="gap:34px">${col('a', 'Ton équipe')}${col('e', 'Adversaires')}</div><div class="row" style="margin-top:12px;justify-content:flex-end"><span class="small soft" style="margin-right:auto">Cette page se remplit toute seule en sélection.</span><button data-act="resetDraft">Vider</button><button class="main" data-act="simulate">Étudier cette composition</button></div></div>
-    ${m.result ? `${comp(m.result.comp)}${picks(m.result)}${mains(m.result, s, ui)}${plan(m.result, can)}${ults(ui)}` : ''}`;
+    ${m.result ? `${comp(m.result.comp)}${picks(m.result)}${m.result.game ? `<div style="height:14px"></div>${planCard(m.result.game)}` : ''}${mains(m.result, s, ui)}${plan(m.result, can)}${ults(ui)}` : ''}`;
 }
