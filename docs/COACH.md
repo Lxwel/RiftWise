@@ -70,3 +70,15 @@ Quelle voie jouer, pourquoi, étape par étape, avec une option « Sinon » et l
 - **Niveau :** Fer à Or, Platine et Émeraude, Diamant et plus. Il suit ton propre rang, car le matchmaking réunit des joueurs proches. Les rangs adverses ne sont pas cherchés. Réglage manuel possible.
 - **En direct** (`choices.js`) : au moins deux options selon le poste et le niveau, chacune avec la situation où elle se justifie. Au niveau Fer à Or, aucune ne suppose que l'équipe suive.
 - **Après la partie :** en jungle, l'analyse compare le plan à tes ganks réussis et à la voie qui s'est révélée la plus jouable.
+
+## Premier tour de jungle (`server/engine/pathing.js`)
+
+Route, full clear ou trois camps, invade ou non, premier combat, lecture du jungler adverse, objets de départ.
+
+- **Entrées :** les champions, le côté de la carte, tes objets de départ (relevés avant 1:15, puis figés), et le vrai premier tour des meilleurs mains.
+- **Vrai chemin des mains :** lu dans les chronologies officielles (Match-V5), avec un relevé de position par minute. Un camp n'est nommé qu'à moins de 1 500 unités du joueur. Rien n'est affiché sous huit parties. Une visite de la jungle adverse entre deux relevés n'est pas vue. Les six camps comptent à partir de 24 sbires de jungle à 4:00, crabe compris.
+- **Duels :** fiche écrite à la main (fort, moyen, faible en début de partie). Ce n'est pas une statistique. Champion hors fiche : aucun avis.
+
+## Combat, camps ou invade ? (`server/engine/board.js`)
+
+Trois choix, toujours les mêmes et dans le même ordre, avec les faits visibles pour et contre. Pas de note, pas de préférence : Riot refuse les applis qui dictent une action d'après la partie en cours. Un test le vérifie. L'analyse d'après-match juge ensuite ton premier tour face au plan.

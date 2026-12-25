@@ -9,7 +9,7 @@ import { EXERCISES } from './training.js';
 import { round1, signed, sum } from '../util.js';
 
 /** À augmenter quand une règle change : les parties déjà analysées sont alors recalculées. */
-export const ENGINE = 5;
+export const ENGINE = 6;
 const fr = (v) => String(round1(v)).replace('.', ',');
 const n = (v, one, many = `${one}s`) => `${v} ${v > 1 ? many : one}`;
 

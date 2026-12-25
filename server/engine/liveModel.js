@@ -126,6 +126,7 @@ export function buildLive(raw, dd) {
   return {
     time: now, mode, map: raw.gameData.mapNumber, myTeam, over: events.some((e) => e.type === 'end'),
     me, opponent, players, ours: side(true), theirs: side(false),
+    hp: active.championStats?.maxHealth ? active.championStats.currentHealth / active.championStats.maxHealth : null, // les tiens seulement : visibles sur ta barre
     gold: Math.round(active.currentGold || 0), haste: Math.round(active.championStats?.abilityHaste || 0),
     jungler: raw.gameData.mapNumber === 11 ? junglerTrace(players, events, now) : null,
     objectives: raw.gameData.mapNumber === 11 ? objectiveState(events, now, mode) : [], inhibs, events,

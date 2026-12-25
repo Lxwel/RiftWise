@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { shrink } from './draft.js';
+import { firstClear } from './pathing.js';
 
 /**
  * Plan de partie : quelle voie jouer, pourquoi, et quoi faire à chaque phase, selon ton poste, ton champion et ton élo.
@@ -149,7 +150,7 @@ const BUILD = { JUNGLE: jungle, TOP: topLane, MIDDLE: midLane, BOTTOM: adc, UTIL
 /**
  * @param slots { ally: {TOP: champion, ...}, foe: {...} } champions Data Dragon par poste (les manquants sont permis)
  */
-export function gamePlan({ role, me, ally, foe, team = null, mode = 'CLASSIC', level, meta = null }) {
+export function gamePlan({ role, me, ally, foe, team = null, mode = 'CLASSIC', level, meta = null, stats = null, items = null }) {
   if (!BUILD[role] || !me) return null;
   const roleOf = (c, enemy) => Object.keys(enemy ? foe : ally).find((r) => (enemy ? foe : ally)[r] === c) || role;
   const x = { me, role, ally, foe, team, meta, roleOf, level: level.key, vs: foe[role] || null, L: (a, b, c) => ({ bas: a, moyen: b, haut: c })[level.key] };
@@ -160,6 +161,11 @@ export function gamePlan({ role, me, ally, foe, team = null, mode = 'CLASSIC', l
   const worth = (c) => (is('late', c) ? 2 : 0) + (c.tags.includes('Marksman') ? 1.5 : 0) + (is('early', c) ? 0.5 : 0) - (is('tough', c) ? 2 : 0) - (is('enchant', c) || is('engage', c) ? 2 : 0);
   x.carry = Object.entries(ally).filter(([r, c]) => c && c !== me && r !== 'UTILITY').map(([, c]) => c).sort((p, q) => worth(q) - worth(p))[0] || me;
   const { style, phases } = BUILD[role](x);
+  // Le premier tour suit les horaires de la Faille classique : pas de route précise en Swiftplay.
+  const botSide = x.A.lane === 'BOTTOM' || (x.A.lane === 'MIDDLE' && x.B.lane === 'BOTTOM');
+  const clear = role === 'JUNGLE' && mode !== 'SWIFTPLAY' ? firstClear({ me, foe: x.vs, team, A: x.A, laneA: LANE[x.A.lane], botSide, stats, items, level: level.key }) : null;
+  if (clear && team) { phases[0].do = `${clear.route[team].join(', ')}. ${clear.kind === 'three' ? `Puis gank ${LANE[x.A.lane].a}.` : `Tu finis ${clear.ends}.`}`; phases[0].or = clear.cards[0].or; }
+  if (clear?.kind === 'three' && phases[1].title === 'Camps, puis gank') phases[1].do = `Après ce premier gank, réussi ou non : ${phases[1].do.charAt(0).toLowerCase()}${phases[1].do.slice(1)}`;
   // Swiftplay va plus vite : mêmes étapes, bornes rapprochées.
   const k = mode === 'SWIFTPLAY' ? 0.7 : 1;
   const pub = (l) => ({ lane: l.lane, allies: l.allies.map(ref), foes: l.foes.map(ref), why: l.good.slice(0, 3), against: l.bad.slice(0, 2) });
@@ -168,6 +174,7 @@ export function gamePlan({ role, me, ally, foe, team = null, mode = 'CLASSIC', l
     role, champ: ref(me), level, style, headline: role === 'JUNGLE' ? `Joue ${LANE[A.lane].le}` : phases[1].title, second: role === 'JUNGLE' && rated.length > 1 ? `puis ${LANE[B.lane].le}` : null, close,
     first: pub(A), then: rated.length > 1 ? pub(B) : null, leave: leave && pub(leave),
     change: role === 'JUNGLE' && rated.length > 1 ? `${cap(LANE[A.lane].le)} a déjà deux morts de retard sans toi ? Passe ${LANE[B.lane].a}. Aide la voie qui gagne, pas celle qui coule.` : null,
+    clear,
     phases: phases.map((p) => ({ ...p, from: Math.round(p.from * k), to: p.to >= 9999 ? null : Math.round(p.to * k) })),
   };
 }

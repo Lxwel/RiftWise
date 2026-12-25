@@ -1,9 +1,11 @@
 import path from 'node:path';
 import { readJson, writeJson, sleep } from '../util.js';
 import { shrink } from './draft.js';
+import { clearFromTimeline } from './pathing.js';
 
 const DAY = 86400000;
-export const RULES = { players: 1500, points: 150000, mains: 6, gamesEach: 20, days: 30, enough: 45, timelines: 14, indexDays: 21, buildDays: 4 };
+const FORMAT = 2; // 2 : premier tour de jungle ajouté. Les fiches plus anciennes restent lisibles et sont refaites.
+export const RULES = { players: 1500, points: 150000, mains: 6, gamesEach: 20, days: 30, enough: 45, timelines: 14, jungleTimelines: 24, indexDays: 21, buildDays: 4 };
 const KEYS = { 1: 'A', 2: 'Z', 3: 'E', 4: 'R' }; // touches d'un clavier français
 const median = (l) => { const s = [...l].sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : null; };
 const count = (map, key, win) => { const e = (map[key] ??= [0, 0]); e[0] += 1; e[1] += win ? 1 : 0; };
@@ -25,7 +27,7 @@ export function timing(timeline, pid) {
   const n = { 1: 0, 2: 0, 3: 0 }; const max = []; const first = [];
   for (const e of ev.filter((x) => x.type === 'SKILL_LEVEL_UP' && x.levelUpType !== 'EVOLVE')) { if (first.length < 3) first.push(e.skillSlot); if (n[e.skillSlot] !== undefined && ++n[e.skillSlot] === 5) max.push(e.skillSlot); }
   const rest = [1, 2, 3].filter((s) => !max.includes(s)).sort((a, b) => n[b] - n[a]);
-  return { buys, start: buys.filter((b) => b[1] <= 90).map((b) => b[0]), max: ev.some((e) => e.type === 'SKILL_LEVEL_UP') ? [...max, ...rest] : null, first };
+  return { clear: clearFromTimeline(timeline, pid, pid <= 5 ? 100 : 200), buys, start: buys.filter((b) => b[1] <= 90).map((b) => b[0]), max: ev.some((e) => e.type === 'SKILL_LEVEL_UP') ? [...max, ...rest] : null, first };
 }
 
 /** Pages de runes les plus fiables, et les objets joués AVEC chacune. */
@@ -62,7 +64,7 @@ export class MainsStore {
   #empty(platform = null) { return { v: 1, platform, ladder: [], done: 0, at: 0, index: {}, champs: {} }; }
   save() { writeJson(this.file, this.data); }
   games(champ) { return this.data.champs[champ]?.games || []; }
-  fresh(champ) { const c = this.data.champs[champ]; return Boolean(c && Date.now() - c.at < RULES.buildDays * DAY); }
+  fresh(champ) { const c = this.data.champs[champ]; return Boolean(c && c.v === FORMAT && Date.now() - c.at < RULES.buildDays * DAY); }
   status() { return { running: Boolean(this.job), step: this.job?.step || null, champ: this.job?.champ || null, scanned: this.data.done, ladder: this.data.ladder.length, champs: Object.values(this.data.champs).filter((c) => c.games.length >= 5).length, message: this.message }; }
 
   /** `urgent` : champion que le joueur vient de choisir, traité avant tout le reste. */
@@ -89,9 +91,9 @@ export class MainsStore {
       if (games.length >= RULES.enough) break;
     }
     // La chronologie coûte une requête de plus par partie : on en lit quelques-unes, réparties entre les joueurs.
-    const seen = {}; const pick = games.map((g) => ({ g, k: (seen[g.who] = (seen[g.who] || 0) + 1) })).sort((a, b) => a.k - b.k).slice(0, RULES.timelines);
+    const seen = {}; const pick = games.map((g) => ({ g, k: (seen[g.who] = (seen[g.who] || 0) + 1) })).sort((a, b) => a.k - b.k).slice(0, games.filter((g) => g.role === 'jungle').length > games.length / 2 ? RULES.jungleTimelines : RULES.timelines);
     for (const { g } of pick) { g.t = timing(await api.get('region', `/lol/match/v5/matches/${g.id}/timeline`, signal), g.pid); tick(); }
-    this.data.champs[champ] = { at: Date.now(), mains: mains.length, games };
+    this.data.champs[champ] = { v: FORMAT, at: Date.now(), mains: mains.length, games };
   }
 
   /** Tourne en fond. Traite un champion dès qu'il a assez de mains connus, sinon continue à parcourir le classement. */

@@ -433,5 +433,43 @@
    "Udyr",
    "Volibear"
   ]
+ },
+ "duel": {
+  "strong": [
+   "Briar",
+   "Elise",
+   "Graves",
+   "JarvanIV",
+   "Jax",
+   "Khazix",
+   "Kindred",
+   "LeeSin",
+   "Nidalee",
+   "Olaf",
+   "Pantheon",
+   "RekSai",
+   "Rengar",
+   "Trundle",
+   "Udyr",
+   "Volibear",
+   "Warwick",
+   "XinZhao"
+  ],
+  "weak": [
+   "Amumu",
+   "Evelynn",
+   "Fiddlesticks",
+   "Ivern",
+   "Karthus",
+   "Kayn",
+   "Lillia",
+   "Maokai",
+   "MasterYi",
+   "Rammus",
+   "Sejuani",
+   "Shyvana",
+   "Taliyah",
+   "Zac"
+  ]
  }
 }

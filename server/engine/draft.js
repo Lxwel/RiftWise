@@ -54,7 +54,9 @@ export function parseSession(s, dd, meta, positions) {
   assignRoles(known.map((e) => dd.champ(e.champ.key)), meta, positions).forEach((r, i) => { known[i].role = r; });
   const bans = [...new Set([...(s.bans?.myTeamBans || []), ...(s.bans?.theirTeamBans || []), ...actions.filter((a) => a.type === 'ban' && a.completed).map((a) => a.championId)])].filter((b) => b > 0);
   const current = actions.find((a) => a.isInProgress && a.actorCellId === s.localPlayerCellId);
-  return { myRole: (mine && role(mine)) || null, me: allies.find((a) => a.me) || null, allies, enemies, bans: bans.map((b) => dd.champRef(b)).filter(Boolean), myTurn: current?.type || null, custom: Boolean(s.isCustomGame) };
+  // Cases 0 à 4 : côté bleu, 5 à 9 : côté rouge.
+  const team = Number.isInteger(s.localPlayerCellId) && s.localPlayerCellId >= 0 && !s.isCustomGame ? (s.localPlayerCellId < 5 ? 'ORDER' : 'CHAOS') : null;
+  return { team, myRole: (mine && role(mine)) || null, me: allies.find((a) => a.me) || null, allies, enemies, bans: bans.map((b) => dd.champRef(b)).filter(Boolean), myTurn: current?.type || null, custom: Boolean(s.isCustomGame) };
 }
 
 /** Classe les champions disponibles et explique chaque note. */

@@ -31,8 +31,8 @@ test('jungle : une voie à jouer, la raison, une deuxième voie et quand changer
 });
 
 test('premier buff : dépend du côté de la carte', () => {
-  assert.match(plan('JUNGLE', A, F, 'GOLD', { team: 'ORDER' }).phases[0].do, /buff bleu/); assert.match(plan('JUNGLE', A, F, 'GOLD', { team: 'CHAOS' }).phases[0].do, /buff rouge/);
-  assert.doesNotMatch(plan('JUNGLE', A, F).phases[0].do, /buff (bleu|rouge)/, 'côté inconnu en sélection : rien d\'inventé');
+  assert.match(plan('JUNGLE', A, F, 'GOLD', { team: 'ORDER' }).phases[0].do, /^Buff bleu, .*finis en bas/); assert.match(plan('JUNGLE', A, F, 'GOLD', { team: 'CHAOS' }).phases[0].do, /^Buff rouge, .*finis en bas/);
+  assert.doesNotMatch(plan('JUNGLE', A, F).phases[0].do, /buff (bleu|rouge)/i, 'côté inconnu en sélection : rien d\'inventé');
 });
 
 test('le plan change avec le poste et avec le rang', () => {

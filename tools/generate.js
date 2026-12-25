@@ -96,7 +96,7 @@ export function generateGame(seed, { meRole = 'MIDDLE', meChamp = null, minutes 
     const lead = p.team === winner ? 1 + 0.07 * (t / D) : 1 - 0.05 * (t / D);
     return 500 + Math.max(0, t - 65) / 60 * BASE[p.role] * (1 + p.form * 0.35) * lead + goldLog[p.id - 1].filter(([x]) => x <= t).reduce((s, [, g]) => s + g, 0);
   };
-  const cs = (p, t) => Math.floor(Math.max(0, t - 80) / 60 * CSM[p.role] * (1 + p.form * 0.5) * (p.role !== 'UTILITY' && t > 900 ? 0.92 : 1));
+  const cs = (p, t) => Math.max(p.role === 'JUNGLE' ? 4 * Math.min(6, Math.max(0, Math.floor((t - 55) / (p.form < -0.05 ? 38 : 24)))) : 0, Math.floor(Math.max(0, t - 80) / 60 * CSM[p.role] * (1 + p.form * 0.5) * (p.role !== 'UTILITY' && t > 900 ? 0.92 : 1)));
   const inventory = (p, t) => {
     let g = gold(p, t - (t % 150)) - 150; const out = [[1055, 450]]; g -= 450;
     for (const it of ITEMS[p.kind]) { if (g >= it[1]) { out.push(it); g -= it[1]; } else break; }
@@ -108,6 +108,7 @@ export function generateGame(seed, { meRole = 'MIDDLE', meChamp = null, minutes 
     const near = events.find((e) => (e.type === 'kill' && (e.victim === p.id || e.killer === p.id || e.assists.includes(p.id)) && Math.abs(e.t - t) < 25) || (['dragon', 'baron', 'herald', 'grub'].includes(e.type) && (e.killer === p.id || e.assists.includes(p.id)) && Math.abs(e.t - t) < 35));
     if (near) return [near.x + j(1500), near.y + j(1500)];
     if (t < 60) return p.team === 100 ? [800 + j(400), 800 + j(400)] : [14000 + j(400), 14000 + j(400)];
+    if (p.role === 'JUNGLE' && t < 200) { const blue = rng(seed * 7 + p.id)() < 0.5; const [x0, y0] = (blue ? [[3800, 7900], [3800, 6500], [8000, 3900]] : [[7800, 4000], [7000, 5400], [2300, 8300]])[Math.min(2, Math.floor(t / 60) - 1)]; const o = [x0 + j(500), y0 + j(500)]; return p.team === 100 ? o : [14820 - o[0], 14820 - o[1]]; }
     if (p.role === 'JUNGLE') { const s = p.team === 100 ? 1 : -1; const top = r() < 0.5; const c = top ? [3900, 8200] : [7700, 4000]; return s === 1 ? [c[0] + j(2600), c[1] + j(2600)] : [14800 - c[0] + j(2600), 14800 - c[1] + j(2600)]; }
     const L = LANE_POS[p.role === 'UTILITY' ? 'BOTTOM' : p.role]; const push = (p.team === 100 ? -700 : 700) + p.form * (p.team === 100 ? 2600 : -2600) + j(2400);
     if (t > 1100 && r() < 0.45) return [7400 + j(5200), 7400 + j(5200)];

@@ -3,6 +3,7 @@ import { teamGold, laneOf } from './normalize.js';
 import { respawnTime } from './time.js';
 import { coachReport } from '../coach/report.js';
 import { gamePlan } from '../engine/gameplan.js';
+import { readClear } from '../engine/pathing.js';
 import { clamp, kGold, round1, signed, sum } from '../util.js';
 
 export { respawnTime };
@@ -148,10 +149,15 @@ export function analyze(M, dd, { level = { key: 'bas', label: 'Fer à Or', from:
   if (me.role === 'jungle' && gank) {
     const slots = (l) => Object.fromEntries(l.filter((p) => p.role).map((p) => [p.role.toUpperCase(), dd.champ(p.champ.key)]));
     const p = gamePlan({ role: 'JUNGLE', me: dd.champ(me.champ.key), ally: slots(allies), foe: slots(foes), mode: M.mode, level });
+    const mineAt = M.frames.slice(0, 6).map((f) => ({ t: f.t, x: f.p[me.id]?.x, y: f.p[me.id]?.y, jcs: f.p[me.id]?.jcs }));
+    const c = p?.clear && readClear(mineAt, me.team, kills.filter((k) => k.t <= 240 && inv(k, me)).map((k) => k.t));
+    const early = kills.filter((k) => k.t <= 240 && k.victim === me.id)[0];
+    const first = c && { camps: c.camps, start: { blue: 'au buff bleu', red: 'au buff rouge', gromp: 'au Gromp', wolves: 'aux Loups', raptors: 'aux Corbins', krugs: 'aux Krugs' }[c.start] || null, planned: p.clear.kind === 'full' ? 6 : 3,
+      text: early ? `Ta mort à ${Math.floor(early.t / 60)}:${String(Math.floor(early.t % 60)).padStart(2, '0')} a cassé ton premier tour.` : c.first !== null ? 'Un kill ou un assist avant 4:00 : ton premier tour a payé.' : c.camps >= 6 ? 'Six camps à 4:00 : premier tour réussi.' : p.clear.kind === 'full' ? `Le plan était de prendre six camps. À 4:00, tu en avais ${c.camps}, sans kill en échange.` : c.camps >= 5 ? `Pas de gank réussi avant 4:00, mais ${c.camps} camps pris : tu n'as rien perdu.` : 'Le plan était de couper à trois camps pour ganker. Aucun kill ni assist avant 4:00 : reprends plus vite les camps restants.' };
     if (p?.first) {
       const L = { top: 'le haut', middle: 'le milieu', bottom: 'le bas' }; const lane = p.first.lane.toLowerCase(); const by = Object.fromEntries(lanes.map((l) => [l.lane, l])); const total = sum(lanes, (l) => l.ourGanks);
       const most = [...lanes].sort((a, b) => b.ourGanks - a.ourGanks)[0]; const on = by[lane]; const followed = total ? on.ourGanks > 0 && on.ourGanks === most.ourGanks : null;
-      planned = { lane, why: p.first.why, followed, ganks: on.ourGanks, total,
+      planned = { lane, first, why: p.first.why, followed, ganks: on.ourGanks, total,
         text: !total ? `Le plan était de jouer ${L[lane]}. Aucun gank n'a donné de kill avant 14 min : difficile de dire si la voie était la bonne.`
           : followed ? `Le plan était de jouer ${L[lane]}, et c'est là que tes ganks ont payé (${on.ourGanks} sur ${total}). ${on.diff10 >= 0 ? `Cette voie était à ${signed(on.diff10)} or à 10 min.` : `Cette voie restait pourtant à ${signed(on.diff10)} or à 10 min : l'aide n'a pas suffi.`}`
             : `Le plan était de jouer ${L[lane]}. Tes ganks réussis sont surtout allés vers ${L[most.lane]} (${most.ourGanks} sur ${total}). ${gank.best === most.lane ? 'Après coup, c\'était aussi la voie la plus jouable : bon choix de t\'adapter.' : gank.best === lane ? `Après coup, ${L[lane]} restait la meilleure voie à jouer.` : `Après coup, la voie la plus jouable était ${L[gank.best]}.`}` };

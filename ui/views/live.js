@@ -1,6 +1,6 @@
 import { champ, item, esc, ic, mmss, nf, sg, plural, ROLE, spell, top } from '../lib.js';
 import { overlayHtml, SAMPLE } from '../overlayView.js';
-import { planCard, LANE_NAME } from '../planView.js';
+import { boardCard, planCard, LANE_NAME } from '../planView.js';
 import { device } from './other.js';
 
 /** Frise de la rivière : les objectifs à venir, fosse du Baron en haut, fosse du Dragon en bas, « maintenant » à gauche. */
@@ -63,8 +63,9 @@ export function live(s) {
     <div class="card"><div class="score">${side(m.ours, 'nous')}<div class="mid"><span class="t num">${mmss(m.time)}</span><br><span class="${diff >= 0 ? 'up' : 'down'} num" style="font-size:17px">${sg(diff)}</span> <span class="small soft">or d'objets</span></div>${side(m.theirs, 'eux')}</div><div class="balance" aria-hidden="true"><i class="n" style="width:${(m.ours.itemGold / t) * 100}%"></i><i class="e" style="flex:1"></i></div>
     ${m.map === 11 && m.objectives.length ? `<div style="margin-top:12px">${river(m)}${m.objectives.filter((o) => o.buff).map((o) => `<p>Bonus du Baron pour ${o.buff.team === m.myTeam ? 'ton équipe' : 'l\'adversaire'}, encore ${mmss(o.buff.left)}.</p>`).join('')}${m.inhibs.map((i) => `<p>Inhibiteur ${i.ally ? 'adverse' : 'allié'} détruit, retour dans ${mmss(i.left)}.</p>`).join('')}</div>` : ''}</div>
     ${m.reminder ? `<div class="banner" style="margin:14px 0 0">${ic('cap', 'gold')} <b>Ton axe de travail.</b> ${esc(m.reminder)}</div>` : ''}
+    ${m.board ? `<div style="margin-top:14px">${boardCard(m.board)}</div>` : ''}
     ${m.plan ? `<div style="margin-top:14px">${planCard(m.plan, m.time)}</div>` : ''}
-    <div class="grid side" style="margin-top:14px"><div class="stack"><div class="card"><h2 style="margin-bottom:12px">À toi de choisir</h2>${(m.warnings || []).map((w) => `<p class="err" style="margin-bottom:10px">${esc(w.text)}</p>`).join('')}${choices(m.choices)}</div>${jungler(m.jungler)}</div><div class="stack"><div class="card"><h2 style="margin-bottom:12px">Ton duel</h2>${duel(m)}<p class="small soft" style="margin-top:12px">Or en poche : <span class="num gold">${nf(m.gold)}</span></p></div>${lanes(m.lanes)}</div></div>
+    <div class="grid side" style="margin-top:14px"><div class="stack"><div class="card"><h2 style="margin-bottom:12px">À toi de choisir</h2>${(m.warnings || []).map((w) => `<p class="err" style="margin-bottom:10px">${esc(w.text)}</p>`).join('')}${choices(m.choices)}</div>${jungler(m.jungler)}</div><div class="stack"><div class="card"><h2 style="margin-bottom:12px">Ton duel</h2>${duel(m)}<p class="small soft" style="margin-top:12px">Or en poche : <span class="num gold">${nf(m.gold)}</span></p></div>${m.board?.lanes ? '' : lanes(m.lanes)}</div></div>
     <div class="card" style="margin-top:14px"><h2 style="margin-bottom:8px">Les deux équipes</h2>${team(m, true)}<div style="height:16px"></div>${team(m, false)}<p class="small soft" style="margin-top:10px">L'or d'objets est la valeur des objets visibles, pas l'or total gagné : le jeu ne le communique pas.</p></div>
     <div class="grid two" style="margin-top:14px"><div class="card"><h2 style="margin-bottom:10px">Sorts d'invocateur adverses</h2>${spells(s)}</div>${device(s)}</div>`;
 }
