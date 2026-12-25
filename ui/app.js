@@ -33,6 +33,7 @@ async function load(kind, url) {
   try { const t = await api(url); if (ui[`${kind}Id`] === id) ui[kind] = t; } catch (e) { if (ui[`${kind}Id`] === id) { ui[kind] = null; ui[`${kind}Error`] = e.message; } }
 }
 const loadProgress = () => load('progress', `/api/progress?period=${ui.page === 'accueil' ? 10 : ui.period}&queue=${ui.page === 'accueil' ? 'all' : ui.queue}`);
+async function loadQuiz() { ui.quizError = null; try { ui.quiz = await api('/api/quiz'); ui.quizResult = null; } catch (e) { ui.quizError = e.message; } render(); }
 const loadStats = () => load('stats', `/api/stats?period=${ui.period}&queue=${ui.queue}&champ=${ui.filters.champ}&role=${ui.filters.role}`);
 async function enter() {
   if (!S.status.ready) return;
@@ -58,7 +59,7 @@ async function simulate(champ) {
 
 const ACT = {
   go: (d) => go(d.to), open: async (d) => { if (ui.page !== 'matchs') { ui.page = 'matchs'; history.replaceState(null, '', `#${token}/matchs`); } ui.open = d.id; ui.tab = 'resume'; ui.analysis = null; ui.analysisError = null; render(); window.scrollTo(0, 0); try { ui.analysis = await api(`/api/matches/${d.id}`); } catch (e) { ui.analysisError = e.message; } render(); },
-  back: () => { ui.open = null; ui.analysis = null; ui.analysisError = null; render(); enter(); }, tab: (d) => { ui.tab = d.tab; render(); }, launch: async () => { await api('/api/launch', {}); toast('Ouverture de League of Legends.'); }, ptab: (d) => { ui.ptab = d.tab; render(); }, stab: (d) => { ui.stab = d.tab; render(); },
+  back: () => { ui.open = null; ui.analysis = null; ui.analysisError = null; render(); enter(); }, tab: (d) => { ui.tab = d.tab; render(); }, launch: async () => { await api('/api/launch', {}); toast('Ouverture de League of Legends.'); }, ptab: (d) => { ui.ptab = d.tab; if (d.tab === 'quiz' && !ui.quiz && !ui.quizResult) loadQuiz(); render(); }, quizNext: () => loadQuiz(), quizAnswer: async (d) => { ui.quizResult = await api('/api/quiz', { game: d.game, id: d.id, choice: d.choice }); render(); }, stab: (d) => { ui.stab = d.tab; render(); },
   startEx: async (d) => { await api('/api/exercise', { action: 'start', key: d.key }); ui.stamp += 1; ui.ptab = 'entrainement'; await enter(); toast('Exercice lancé. Le rappel s\'affichera en jeu.'); },
   stopEx: async (d) => { await api('/api/exercise', { action: 'stop', id: Number(d.id) }); ui.stamp += 1; await enter(); },
   reload: () => { ui.matches = null; ui.stamp += 1; render(); enter(); },
@@ -101,7 +102,7 @@ document.addEventListener('submit', async (e) => {
   try {
     await api('/api/settings', {
       platform: f.get('platform'), crawlTier: f.get('crawlTier'), lockfile: f.get('lockfile'), ...(f.get('riotKey') && { riotKey: f.get('riotKey') }),
-      prenom: f.get('prenom'), coach: { warnings: f.get('c-warnings') !== null, why: f.get('c-why') !== null, level: f.get('c-level') },
+      prenom: f.get('prenom'), coach: { warnings: f.get('c-warnings') !== null, why: f.get('c-why') !== null, personal: f.get('c-personal') !== null, level: f.get('c-level') },
       hotkeys: { overlayToggle: f.get('overlayToggle'), overlayEdit: f.get('overlayEdit'), flash: [0, 1, 2, 3, 4].map((i) => f.get(`flash${i}`)), other: [0, 1, 2, 3, 4].map((i) => f.get(`other${i}`)) },
     }); toast('Réglages enregistrés.'); render(true);
   } catch (err) { toast(err.message); }

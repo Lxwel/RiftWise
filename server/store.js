@@ -14,7 +14,8 @@ export class Store {
       CREATE INDEX IF NOT EXISTS games_date ON games(account, date DESC);
       CREATE TABLE IF NOT EXISTS errors(game TEXT REFERENCES games(id) ON DELETE CASCADE, key TEXT, count INTEGER, cost INTEGER, severity INTEGER, confidence REAL, PRIMARY KEY(game, key));
       CREATE TABLE IF NOT EXISTS metrics(game TEXT REFERENCES games(id) ON DELETE CASCADE, key TEXT, value REAL, PRIMARY KEY(game, key));
-      CREATE TABLE IF NOT EXISTS exercises(id INTEGER PRIMARY KEY, account TEXT, key TEXT, level INTEGER, baseline REAL, target REAL, started INTEGER, ended INTEGER, state TEXT);`);
+      CREATE TABLE IF NOT EXISTS exercises(id INTEGER PRIMARY KEY, account TEXT, key TEXT, level INTEGER, baseline REAL, target REAL, started INTEGER, ended INTEGER, state TEXT);
+      CREATE TABLE IF NOT EXISTS quiz(account TEXT, game TEXT, qid TEXT, kind TEXT, choice TEXT, result REAL, did REAL, at INTEGER, PRIMARY KEY(account, game, qid));`);
   }
   has(id, engine) { return Boolean(this.db.prepare('SELECT 1 FROM games WHERE id=? AND engine=?').get(id, engine)); }
   get(id, engine) { const r = this.db.prepare('SELECT report FROM games WHERE id=? AND engine=?').get(id, engine); return r ? JSON.parse(r.report) : null; }
@@ -40,5 +41,9 @@ export class Store {
   exercises(account) { return this.db.prepare('SELECT * FROM exercises WHERE account=? ORDER BY started DESC, id DESC').all(account ?? ''); }
   addExercise(account, x) { return Number(this.db.prepare('INSERT INTO exercises(account,key,level,baseline,target,started,state) VALUES(?,?,?,?,?,?,?)').run(account ?? '', x.key, x.level, x.baseline, x.target, x.started, 'en cours').lastInsertRowid); }
   endExercise(id, state) { this.db.prepare('UPDATE exercises SET state=?, ended=? WHERE id=? AND ended IS NULL').run(state, Date.now(), id); }
+  answers(account) { return this.db.prepare('SELECT * FROM quiz WHERE account=? ORDER BY at DESC').all(account ?? ''); }
+  answer(account, a) { this.db.prepare('INSERT OR REPLACE INTO quiz VALUES(?,?,?,?,?,?,?,?)').run(account ?? '', a.game, a.qid, a.kind, a.choice, a.result, a.did, Date.now()); }
+  /** Bilan face à chaque adversaire direct. */
+  versus(account) { return Object.fromEntries(this.db.prepare('SELECT opp, count(*) n, sum(win) w FROM games WHERE usable=1 AND opp IS NOT NULL AND (account=? OR account IS NULL) GROUP BY opp').all(account ?? '').map((r) => [r.opp, { games: r.n, wins: r.w }])); }
   close() { try { this.db.close(); } catch { /* déjà fermée */ } }
 }

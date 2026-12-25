@@ -10,6 +10,10 @@ import { SpellTracker } from './engine/spells.js';
 import { laneFacts, liveChoices } from './engine/choices.js';
 import { gamePlan, levelOf } from './engine/gameplan.js';
 import { jungleBoard } from './engine/board.js';
+import { threats } from './engine/threats.js';
+import { jungleTrend } from './coach/jungle.js';
+import { personalize, playStyle } from './coach/style.js';
+import { hide, nextQuestion, quizStats, score } from './coach/quiz.js';
 import { clearStats } from './engine/pathing.js';
 import { MainsStore, summarize } from './engine/mains.js';
 import { liveWarnings } from './engine/warnings.js';
@@ -82,6 +86,15 @@ export class App extends EventEmitter {
     this.changed();
   }
 
+  /** Ton style de jeu au poste demandé. Recalculé seulement quand une partie s'ajoute. */
+  style(role = null) {
+    this.styles ??= new Map(); const id = `${this.profile?.id}|${role}`;
+    if (!this.styles.has(id)) this.styles.set(id, playStyle(this.#games(60), role));
+    return this.styles.get(id);
+  }
+  /** Plan de partie complété par ton profil, si tu l'as laissé activé. */
+  #personal(plan) { return plan && this.settings.value.coach.personal ? personalize(plan, this.style(plan.role.toLowerCase())) : plan; }
+
   get level() { return levelOf(this.profile, this.settings.value.coach.level); }
 
   /** Plan de la partie, établi sur les seuls champions. Il ne change plus ensuite, sauf si tu changes le niveau des conseils. */
@@ -91,9 +104,10 @@ export class App extends EventEmitter {
     if (m.me && m.time < 75) this.opening = { items: m.me.items.flatMap((i) => Array(i.n).fill(i.id)), stats: clearStats(this.mains.games(m.me.champ.key)) };
     else this.opening ??= { items: null, stats: m.me ? clearStats(this.mains.games(m.me.champ.key)) : null };
     const slots = (ally) => Object.fromEntries(m.players.filter((p) => p.ally === ally && p.role).map((p) => [p.role, this.dd.champ(p.champ.key)]));
-    const key = JSON.stringify([m.players.map((p) => [p.champ.key, p.role, p.ally]), this.level.key, m.me?.key, this.opening]);
+    const key = JSON.stringify([m.players.map((p) => [p.champ.key, p.role, p.ally]), this.level.key, m.me?.key, this.opening, this.settings.value.coach.personal]);
     if (key === this.planKey) return; this.planKey = key;
-    this.gamePlan = m.map === 11 && m.me ? gamePlan({ role: m.me.role, me: this.dd.champ(m.me.champ.key), ally: slots(true), foe: slots(false), team: m.myTeam, mode: m.mode, level: this.level, meta: this.meta, ...this.opening }) : null;
+    this.threats = m.map === 11 && m.me?.role ? threats({ me: this.dd.champ(m.me.champ.key), role: m.me.role, ally: slots(true), foe: slots(false), record: this.store.versus(this.profile?.id) }) : null;
+    this.gamePlan = m.map === 11 && m.me ? this.#personal(gamePlan({ role: m.me.role, me: this.dd.champ(m.me.champ.key), ally: slots(true), foe: slots(false), team: m.myTeam, mode: m.mode, level: this.level, meta: this.meta, ...this.opening })) : null;
   }
 
   async #readFlow() {
@@ -167,9 +181,10 @@ export class App extends EventEmitter {
     const plan = focusKey ? await this.plan(focusKey, role, d) : null;
     const slots = (l) => Object.fromEntries(l.filter((p) => p.champ && p.role).map((p) => [p.role.toUpperCase(), this.dd.champ(p.champ.key)]));
     const mates = slots(d.allies.filter((a) => !a.me)); const foes = slots(d.enemies); const mine = focusKey && this.dd.champ(focusKey);
-    const game = mine ? gamePlan({ role: role.toUpperCase(), me: mine, ally: { ...mates, [role.toUpperCase()]: mine }, foe: foes, team: d.team || null, level: this.level, meta: this.meta, stats: clearStats(this.mains.games(focusKey)) }) : null;
+    const danger = mine ? threats({ me: mine, role: role.toUpperCase(), ally: { ...mates, [role.toUpperCase()]: mine }, foe: foes, record: this.store.versus(this.profile?.id) }) : null;
+    const game = mine ? this.#personal(gamePlan({ role: role.toUpperCase(), me: mine, ally: { ...mates, [role.toUpperCase()]: mine }, foe: foes, team: d.team || null, level: this.level, meta: this.meta, stats: clearStats(this.mains.games(focusKey)) })) : null;
     if (game) game.partial = Object.keys(mates).length < 4 || Object.keys(foes).length < 5;
-    return { ...d, game, role, ...s, locked, picks: locked ? [] : s.picks, plan, needs: needs(d.enemies, this.dd).map(({ match, ...n }) => n), matches: this.meta.data.matches, comp: await this.comp(d.allies, focusKey) };
+    return { ...d, game, threats: danger, role, ...s, locked, picks: locked ? [] : s.picks, plan, needs: needs(d.enemies, this.dd).map(({ match, ...n }) => n), matches: this.meta.data.matches, comp: await this.comp(d.allies, focusKey) };
   }
 
   async comp(allies, focusKey) {
@@ -259,7 +274,7 @@ export class App extends EventEmitter {
     }
     if (!M) throw new Error('Partie introuvable. Ouvre le client League pour charger ton historique.');
     const a = analyze(M, this.dd, { level: this.level });
-    if (!a.unsupported || M.frames.length >= 4 || M.map !== 11) this.store.save(a, { account: this.profile?.id, queueId, engine: ENGINE }); // une chronologie pas encore prête sera redemandée
+    if (!a.unsupported || M.frames.length >= 4 || M.map !== 11) this.store.save(a, { account: this.profile?.id, queueId, engine: ENGINE }); this.styles = null; // une chronologie pas encore prête sera redemandée
     return a;
   }
 
@@ -314,7 +329,7 @@ export class App extends EventEmitter {
     const see = (row) => track(row, all.filter((g) => g.date >= row.started && (!row.ended || g.date <= row.ended)).reverse());
     const h = habits(games, p); const active = rows.filter((r) => !r.ended).map(see);
     const plan = (key) => { const base = this.#baseline(key, games); if (base === null) return null; const target = EXERCISES[key].target(base, 1); return { theme: EXERCISES[key].theme, goal: EXERCISES[key].goal, how: EXERCISES[key].how, target: targetText(EXERCISES[key], target), length: LENGTH, need: NEED }; };
-    return { ...h, available: games.length, total: this.store.count(this.profile?.id), priorities: h.priorities.map((x) => ({ ...x, plan: plan(x.key), active: active.some((a) => a.key === x.key) })), exercises: active, done: rows.filter((r) => r.ended && r.state !== 'arrêté').slice(0, 8).map(see).map((x, i) => ({ ...x, state: rows.filter((r) => r.ended && r.state !== 'arrêté')[i].state })) };
+    return { ...h, jungle: jungleTrend(games, p), style: this.style(), available: games.length, total: this.store.count(this.profile?.id), priorities: h.priorities.map((x) => ({ ...x, plan: plan(x.key), active: active.some((a) => a.key === x.key) })), exercises: active, done: rows.filter((r) => r.ended && r.state !== 'arrêté').slice(0, 8).map(see).map((x, i) => ({ ...x, state: rows.filter((r) => r.ended && r.state !== 'arrêté')[i].state })) };
   }
   #baseline(key, games) { const v = games.slice(0, 10).map((g) => g.metrics?.[EXERCISES[key].metric]).filter((x) => x !== null && x !== undefined); return v.length >= 2 ? Math.round((v.reduce((a, b) => a + b, 0) / v.length) * 10) / 10 : null; }
 
@@ -329,6 +344,15 @@ export class App extends EventEmitter {
       this.settings.update({ focus: { enabled: true, key } });
     } else return { ok: false, error: 'Action inconnue.' };
     this.changed(); return { ok: true };
+  }
+
+  quiz() { const answers = this.store.answers(this.profile?.id); return { ...nextQuestion(this.#games(40), answers), stats: quizStats(answers) }; }
+  quizAnswer({ game, id, choice }) {
+    const g = this.store.get(String(game), ENGINE); const q = g?.coach?.quiz?.find((x) => x.id === id);
+    if (!q || !q.options.some((o) => o.id === choice)) return { ok: false, error: 'Question introuvable. Passe à la suivante.' };
+    const result = score(q, choice); const did = q.answer.did ? score(q, q.answer.did) : null;
+    this.store.answer(this.profile?.id, { game: String(game), qid: id, kind: q.kind, choice, result, did });
+    return { ...hide(q, g), answer: q.answer, choice, result, didScore: did, stats: quizStats(this.store.answers(this.profile?.id)) };
   }
 
   async home() { const m = await this.matches(); return { clientConnected: m.clientConnected, recent: m.matches.slice(0, 5), stats: homeStats(m.matches) }; }
@@ -357,7 +381,7 @@ export class App extends EventEmitter {
       demo: this.demo,
       status: { patch: this.dd.version, ready: this.dd.ready, dataError: this.dd.ready ? null : this.dd.error, client: Boolean(this.phase), phase: this.phase, inGame: Boolean(m) },
       live: m && {
-        ...m, events: m.events.slice(-30), custom: this.flow.isCustom, plan: this.gamePlan, lanes: laneFacts(m), board: jungleBoard(m, this.level.key, { champ: (k) => this.dd.champ(k), hp: m.hp }), choices: liveChoices(m, this.level.key), reminder: reminder(m, this.settings.value.focus), warnings: this.settings.value.coach.warnings ? liveWarnings(m) : [], spark: this.spark.map((x) => x[1]), focusTitle: this.settings.value.focus.enabled ? EXERCISES[this.settings.value.focus.key]?.goal || null : null, spellsAllowed: this.spellsAllowed,
+        ...m, events: m.events.slice(-30), custom: this.flow.isCustom, plan: this.gamePlan, threats: this.threats, lanes: laneFacts(m), board: jungleBoard(m, this.level.key, { champ: (k) => this.dd.champ(k), hp: m.hp }), choices: liveChoices(m, this.level.key), reminder: reminder(m, this.settings.value.focus), warnings: this.settings.value.coach.warnings ? liveWarnings(m) : [], spark: this.spark.map((x) => x[1]), focusTitle: this.settings.value.focus.enabled ? EXERCISES[this.settings.value.focus.key]?.goal || null : null, spellsAllowed: this.spellsAllowed,
         spells: this.spellsAllowed ? this.tracker.view(m.players, m.time, this.dd) : null,
       },
       profile: this.profile && { name: this.settings.value.prenom || this.profile.name, solo: this.profile.solo, flex: this.profile.flex, lp: this.profile.lp },

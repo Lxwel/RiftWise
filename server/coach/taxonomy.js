@@ -17,6 +17,9 @@ export const ERRORS = {
   lane: { title: 'Phase de voie perdue', cat: 'Voie', severity: 2, needs: 'sbires' },
   slowitem: { title: 'Premier objet en retard', cat: 'Économie', severity: 1, needs: 'achats' },
   vision: { title: 'Moins de vision que ton adversaire direct', cat: 'Vision', severity: 1, needs: 'vision' },
+  blind: { title: 'Morts au-delà de la rivière sans balise', cat: 'Vision', severity: 2, needs: 'balises' },
+  wave: { title: 'Retours qui perdent une vague', cat: 'Rappels', severity: 2, needs: 'achats' },
+  lateobj: { title: 'Absent des objectifs après 20 minutes', cat: 'Mauvaise gestion des objectifs', severity: 2, needs: 'positions' },
   defence: { title: 'Objets défensifs inadaptés', cat: 'Achats', severity: 1, needs: 'dégâts' },
 };
 export const DEATH_CATS = {

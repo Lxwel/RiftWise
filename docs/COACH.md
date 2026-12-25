@@ -82,3 +82,27 @@ Route, full clear ou trois camps, invade ou non, premier combat, lecture du jung
 ## Combat, camps ou invade ? (`server/engine/board.js`)
 
 Trois choix, toujours les mêmes et dans le même ordre, avec les faits visibles pour et contre. Pas de note, pas de préférence : Riot refuse les applis qui dictent une action d'après la partie en cours. Un test le vérifie. L'analyse d'après-match juge ensuite ton premier tour face au plan.
+
+## Jungle (`server/coach/jungle.js`)
+
+Une position et un compteur de sbires de jungle par minute, plus l'heure exacte des kills et des objectifs. Tout est donc jugé minute par minute.
+
+- **Parcours :** chaque minute est rangée dans camps, kills et objectifs, base, mort ou « rien gagné ». Le maximum de camps est théorique : aucune donnée ne dit si un camp précis était debout.
+- **Ganks :** un passage en voie est vu quand le relevé te place près d'un adversaire de cette voie, ou quand tu y participes à un kill. Le coût compare tes camps à ton propre rythme. Un passage entre deux relevés et un Saut éclair forcé sont invisibles, et l'appli le dit.
+- **Camps pris chez l'adversaire :** affichés seulement si le client les fournit.
+
+## Mauvaises habitudes
+
+Trois priorités au plus. Les pourcentages sont calculés sur toutes tes morts de la période, à partir de dix. « Sans balise » veut dire : aucune balise posée par toi dans les trois minutes d'avant. La position des balises n'est fournie par aucune API.
+
+## Style de jeu (`server/coach/style.js`)
+
+Chaque trait te compare à tes adversaires directs, dans les mêmes parties et au même poste. Dix parties au minimum. Un trait proche du milieu est « équilibré » et ne change aucun conseil. Les autres ajoutent une ligne « Pour toi » au plan de partie, établi avant la partie. Réglage : « Adapter les conseils à mon style de jeu ».
+
+## Menaces (`server/engine/threats.js`)
+
+Trois au plus, avec quoi faire à ton poste. Établi avant la partie avec les fiches champions. Le bilan en face à face vient de tes parties, à partir de trois.
+
+## Replay Quiz (`server/coach/quiz.js`)
+
+Des moments réels, coupés avant la suite. La bonne réponse suit les règles de l'analyse d'après-match, avec une confiance d'au moins 50 %. Les adversaires restent cachés avant ta réponse. Les bonnes réponses sont tirées de façon équilibrée, pour qu'aucune ne domine. Un objectif hors d'atteinte n'est jamais proposé. Les conséquences sous chaque choix sont des lectures ; seule la suite réelle est certaine.

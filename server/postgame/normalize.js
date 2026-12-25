@@ -42,6 +42,7 @@ export function fromLcu(game, timeline, me, dd, rec = null) {
       id: p.participantId, team: p.teamId, champ: dd.champRef(p.championId) || { key: p.championId, id: null, name: '?' }, win: Boolean(s.win), role: null,
       k: s.kills, d: s.deaths, a: s.assists, cs: s.totalMinionsKilled + s.neutralMinionsKilled, gold: s.goldEarned, level: s.champLevel,
       dmg: s.totalDamageDealtToChampions, phys: s.physicalDamageDealtToChampions, magic: s.magicDamageDealtToChampions, taken: s.totalDamageTaken,
+      enemyJungle: s.neutralMinionsKilledEnemyJungle ?? s.totalEnemyJungleMinionsKilled ?? 0,
       vision: s.visionScore, wards: s.wardsPlaced, wardsKilled: s.wardsKilled, control: s.visionWardsBoughtInGame,
       items: [0, 1, 2, 3, 4, 5].map((i) => s[`item${i}`]).filter(Boolean), spells: [p.spell1Id, p.spell2Id].map((x) => dd.summoner(x)?.key), keystone: s.perk0,
     };

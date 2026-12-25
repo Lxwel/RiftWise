@@ -11,7 +11,7 @@ export function createSimulator({ speed = 6, mode = 'PRACTICETOOL', startAt = 20
   let round = 0; let began = 0; let phase = 'ChampSelect'; let since = now(); const as = process.env.FAILLE_SIM_ROLE ? { meRole: process.env.FAILLE_SIM_ROLE, meChamp: process.env.FAILLE_SIM_CHAMP || null } : null;
   let G = generateGame(4242, { meChamp: 'Ahri', minutes: 30, ...as });
   const patch = process.env.FAILLE_SIM_PATCH || '16.24';
-  const past = Array.from({ length: Number(process.env.FAILLE_SIM_PAST) || 24 }, (_, i) => ({ id: 7000000100 - i, date: now() - DAY * 0.4 * (i + 1), G: generateGame(900 + i * 17, { meChamp: ['Ahri', 'Syndra', 'Orianna'][i % 3], patch, bias: i % 3 === 0 ? -0.5 : 0.2 }) }));
+  const past = Array.from({ length: Number(process.env.FAILLE_SIM_PAST) || 24 }, (_, i) => ({ id: 7000000100 - i, date: now() - DAY * 0.4 * (i + 1), G: generateGame(900 + i * 17, { meChamp: ['Ahri', 'Syndra', 'Orianna'][i % 3], patch, bias: i % 3 === 0 ? -0.5 : 0.2, ...(process.env.FAILLE_SIM_ROLE && { meRole: process.env.FAILLE_SIM_ROLE, meChamp: null }) }) }));
   const runes = []; const itemSets = { accountId: 1, timestamp: 1, itemSets: [{ uid: 'perso', title: 'Mes objets', associatedChampions: [103], blocks: [] }] };
   const tick = () => {
     const dt = (now() - since) / 1000;

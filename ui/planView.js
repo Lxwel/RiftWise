@@ -27,6 +27,12 @@ export function boardOverlay(b) {
   return `<div class="ov-tips"><div class="ov-h">${ic('swords')}Combat, camps ou invade ?</div>${b.options.map((o) => `<div class="tip-l">${ic('chev')}<p><b>${esc(o.label)}</b>${o.pro[0] ? ` <span class="ov-pro">+ ${esc(o.pro[0])}</span>` : ''}${o.con[0] ? ` <span class="ov-con">− ${esc(o.con[0])}</span>` : ''}${!o.pro[0] && !o.con[0] ? ` si ${esc(o.when)}` : ''}</p></div>`).join('')}</div>`;
 }
 
+/** Menaces adverses : trois au plus, avec quoi faire à ton poste. */
+export function threatCard(d) {
+  if (!d?.threats.length) return '';
+  return `<section class="card"><header><h2>Leurs menaces, et comment jouer contre</h2>${d.partial ? '<span class="small soft">équipe incomplète</span>' : ''}</header><div class="qa">${d.threats.map((t) => `<article class="threat"><div class="row" style="flex-wrap:nowrap">${champ(t.champ, 'eux')}<div><b>${esc(t.champ.name)}</b><small>${esc(t.label)}</small></div></div><p>${esc(t.why)}</p><p><b>À faire.</b> ${esc(t.do)}</p>${t.record ? `<p class="soft">Ton bilan en face à face : ${plural(t.record.wins, 'victoire')} sur ${plural(t.record.games, 'partie')}.</p>` : ''}</article>`).join('')}</div>${d.plan.length ? `<p style="margin-top:12px"><b>Leur équipe.</b> ${esc(d.plan.join(' '))}</p>` : ''}</section>`;
+}
+
 /** Plan de partie complet : page Champ Select et page En jeu. `t` : heure de jeu, pour marquer l'étape en cours. */
 export function planCard(p, t = null) {
   if (!p) return '';
@@ -35,13 +41,13 @@ export function planCard(p, t = null) {
     ${lanes.length ? `<div class="lanes">${lanes.map(([l, label], i) => `<article class="${i === 0 ? 'best' : ''}"><small>${label}</small><h3>${LANE[l.lane]}${faces(l)}</h3>${why(l)}</article>`).join('')}</div>${p.close ? '<p class="soft small" style="margin-top:10px">Les deux premières voies se valent : choisis celle où ton allié joue le mieux.</p>' : ''}` : ''}
     ${p.change ? `<p class="change"><b>Quand changer d'avis.</b> ${esc(p.change)}</p>` : ''}
     ${t === null || t < 240 ? clearView(p.clear) : ''}
-    <ol class="steps">${p.phases.map((s) => `<li class="${t !== null && t >= s.from && (s.to === null || t < s.to) ? 'now' : ''}"><span class="num">${span(s)}</span><div><b>${esc(s.title)}</b><p>${esc(s.do)}</p><p class="soft"><b>Pourquoi :</b> ${esc(s.why)}</p><p class="soft"><b>Sinon :</b> ${esc(s.or)}</p></div></li>`).join('')}</ol>
+    <ol class="steps">${p.phases.map((s) => `<li class="${t !== null && t >= s.from && (s.to === null || t < s.to) ? 'now' : ''}"><span class="num">${span(s)}</span><div><b>${esc(s.title)}</b><p>${esc(s.do)}</p><p class="soft"><b>Pourquoi :</b> ${esc(s.why)}</p><p class="soft"><b>Sinon :</b> ${esc(s.or)}</p>${s.you ? `<p class="you"><b>Pour toi :</b> ${esc(s.you)}</p>` : ''}</div></li>`).join('')}</ol>
     <p class="small soft">${p.partial ? 'Plan provisoire : il se précise quand les dix champions sont connus. ' : ''}Établi avant la partie, à partir des champions et de ton rang. Il ne suit pas ce qui se passe en jeu : à toi de voir quand passer au « Sinon ».</p></section>`;
 }
 
 /** Version courte pour l'overlay : l'étape en cours seulement. */
 export function planOverlay(p, t, withWhy, short) {
   const s = p?.phases.find((x) => t >= x.from && (x.to === null || t < x.to)); if (!s) return '';
-  return `<div class="ov-tips"><div class="ov-h">${ic('flag')}Ton plan<span>${esc(p.role === 'JUNGLE' ? `${LANE[p.first.lane]}${p.then ? ` puis ${LANE[p.then.lane].toLowerCase()}` : ''}` : span(s))}</span></div><p><b>${esc(s.title)}.</b> ${esc(s.do)}</p>${p.clear && s.from === 0 ? p.clear.cards.slice(1, 3).map((x) => `<p class="why"><b>${esc(x.q)}</b> ${esc(x.a)}.</p>`).join('') + (p.clear.start && !p.clear.start.ok ? `<p class="why"><b>Attention :</b> ${esc(p.clear.start.text)}</p>` : '') : ''}${short ? '' : `${withWhy ? `<p class="why"><b>Pourquoi ?</b> ${esc(s.why)}</p>` : ''}<p class="why"><b>Sinon :</b> ${esc(s.or)}</p>`}</div>`;
+  return `<div class="ov-tips"><div class="ov-h">${ic('flag')}Ton plan<span>${esc(p.role === 'JUNGLE' ? `${LANE[p.first.lane]}${p.then ? ` puis ${LANE[p.then.lane].toLowerCase()}` : ''}` : span(s))}</span></div><p><b>${esc(s.title)}.</b> ${esc(s.do)}</p>${p.clear && s.from === 0 ? p.clear.cards.slice(1, 3).map((x) => `<p class="why"><b>${esc(x.q)}</b> ${esc(x.a)}.</p>`).join('') + (p.clear.start && !p.clear.start.ok ? `<p class="why"><b>Attention :</b> ${esc(p.clear.start.text)}</p>` : '') : ''}${short ? '' : `${withWhy ? `<p class="why"><b>Pourquoi ?</b> ${esc(s.why)}</p>` : ''}<p class="why"><b>Sinon :</b> ${esc(s.or)}</p>`}${s.you ? `<p class="why you"><b>Pour toi :</b> ${esc(s.you)}</p>` : ''}</div>`;
 }
 export const LANE_NAME = LANE;

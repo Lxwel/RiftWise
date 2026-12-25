@@ -29,6 +29,7 @@ export function analyzeFights(c, targets) {
     if (!mineIn) notes.push(c.aliveAt(me.id, t) ? 'Tu n\'y étais pas, alors que tu étais en vie.' : 'Tu étais mort à ce moment-là.');
     const result = wonK > lostK ? 'Gagné' : wonK < lostK ? 'Perdu' : 'Équilibré';
     if (gains.length) notes.push(wonK > lostK ? `Suivi de : ${gains.join(', ')}.` : `L'adversaire enchaîne : ${gains.join(', ')}.`); else if (wonK >= lostK + 2) notes.push('Rien n\'a été pris derrière.');
-    return { t, end, us, them, wonK, lostK, mineIn, died: Boolean(myDeath), first, result, gains, notes, good: !mineIn ? null : them >= us + 2 ? wonK > lostK : wonK > lostK ? true : null, approx: !na || Math.min(na.sure, nf.sure) < 0.5, outnumbered: mineIn && them >= us + 2 && lostK > wonK };
+    const oppIn = Boolean(c.opp) && (ids.has(c.opp.id) || nf?.ids.includes(c.opp.id) || false);
+    return { t, end, us, them, wonK, lostK, mineIn, oppIn, oppBad: oppIn && (g[0].victim === c.opp.id || (us >= them + 2 && wonK > lostK)), died: Boolean(myDeath), first, result, gains, notes, good: !mineIn ? null : them >= us + 2 ? wonK > lostK : wonK > lostK ? true : null, approx: !na || Math.min(na.sure, nf.sure) < 0.5, outnumbered: mineIn && them >= us + 2 && lostK > wonK };
   }).filter(Boolean);
 }

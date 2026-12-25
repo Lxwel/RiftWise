@@ -24,7 +24,7 @@ const qr = (ip, code) => {
   return qrMemo;
 };
 /** Un autre appareil peut consulter, étudier une sélection et signaler un sort. Rien d'autre. */
-const VIEWER_POST = new Set(['/api/spell', '/api/cosmic', '/api/draft/choice', '/api/draft/simulate']);
+const VIEWER_POST = new Set(['/api/spell', '/api/cosmic', '/api/draft/choice', '/api/draft/simulate', '/api/quiz']);
 
 /**
  * Serveur local de l'interface. Par défaut, il n'écoute que sur 127.0.0.1, vérifie l'en-tête Host (contre le DNS rebinding)
@@ -75,6 +75,8 @@ export async function serve(app, { port = 0 } = {}) {
           case 'GET /api/matches': return send(200, await app.matches());
           case 'GET /api/home': return send(200, await app.home());
           case 'GET /api/progress': return send(200, app.progress(Number(u.searchParams.get('period')), u.searchParams.get('queue') === 'solo'));
+          case 'GET /api/quiz': return send(200, app.quiz());
+          case 'POST /api/quiz': return send(200, app.quizAnswer(body));
           case 'GET /api/stats': return send(200, app.stats(Object.fromEntries(u.searchParams)));
           case 'POST /api/update': if (!['check', 'install'].includes(body.action)) return send(400, { error: 'Action inconnue' }); if (body.action === 'install' && app.live) return send(200, { ok: false, error: 'Termine d\'abord ta partie.' }); app.emit('update', body.action); return send(200, { ok: true });
           case 'POST /api/exercise': return send(200, app.exercise(body));

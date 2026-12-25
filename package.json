@@ -1,7 +1,7 @@
 {
   "name": "riftwise",
   "productName": "Riftwise",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Assistant League of Legends : draft, tableau de bord en jeu et analyse d'après-match, via les API locales de Riot.",
   "type": "module",
   "main": "electron/main.js",
