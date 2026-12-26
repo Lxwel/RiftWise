@@ -106,3 +106,13 @@ Trois au plus, avec quoi faire à ton poste. Établi avant la partie avec les fi
 ## Replay Quiz (`server/coach/quiz.js`)
 
 Des moments réels, coupés avant la suite. La bonne réponse suit les règles de l'analyse d'après-match, avec une confiance d'au moins 50 %. Les adversaires restent cachés avant ta réponse. Les bonnes réponses sont tirées de façon équilibrée, pour qu'aucune ne domine. Un objectif hors d'atteinte n'est jamais proposé. Les conséquences sous chaque choix sont des lectures ; seule la suite réelle est certaine.
+
+## Quand un champion est fort, quelles voies sont dures à ganker (`server/engine/tempo.js`)
+
+Établi avant la partie. Chaque champion a trois niveaux (creux, correct, pic) : avant 14:00, de 14:00 à 25:00, après 25:00. Fiches écrites à la main. Locke et Zaahen n'en ont pas : trop récents pour un repère honnête. La difficulté d'un gank vient de la mobilité, des sorts qui cassent un gank, de la résistance et du contrôle de ton allié.
+
+Riot interdit les alertes de pic de puissance. Ces textes sont donc fixes : ni un niveau, ni un objet, ni l'heure ne les déclenche. Un test le vérifie.
+
+## État des voies en jeu (`laneCards` dans `server/engine/board.js`)
+
+« En difficulté » : 900 or d'objets de retard, ou trois morts de plus que de kills. « En avance » : l'inverse. Toujours les trois voies, dans le même ordre, avec « Y aller si » et « Laisser si ». L'appli ne choisit pas. Après la partie, l'analyse de jungle signale le temps passé sur une voie déjà perdue pendant qu'une autre pouvait porter.

@@ -107,7 +107,7 @@ export class App extends EventEmitter {
     const key = JSON.stringify([m.players.map((p) => [p.champ.key, p.role, p.ally]), this.level.key, m.me?.key, this.opening, this.settings.value.coach.personal]);
     if (key === this.planKey) return; this.planKey = key;
     this.threats = m.map === 11 && m.me?.role ? threats({ me: this.dd.champ(m.me.champ.key), role: m.me.role, ally: slots(true), foe: slots(false), record: this.store.versus(this.profile?.id) }) : null;
-    this.gamePlan = m.map === 11 && m.me ? this.#personal(gamePlan({ role: m.me.role, me: this.dd.champ(m.me.champ.key), ally: slots(true), foe: slots(false), team: m.myTeam, mode: m.mode, level: this.level, meta: this.meta, ...this.opening })) : null;
+    this.gamePlan = m.map === 11 && m.me ? this.#personal(gamePlan({ role: m.me.role, me: this.dd.champ(m.me.champ.key), ally: slots(true), foe: slots(false), team: m.myTeam, mode: m.mode, level: this.level, meta: this.meta, record: this.store.byLength(this.profile?.id, m.me.champ.key), ...this.opening })) : null;
   }
 
   async #readFlow() {
@@ -182,7 +182,7 @@ export class App extends EventEmitter {
     const slots = (l) => Object.fromEntries(l.filter((p) => p.champ && p.role).map((p) => [p.role.toUpperCase(), this.dd.champ(p.champ.key)]));
     const mates = slots(d.allies.filter((a) => !a.me)); const foes = slots(d.enemies); const mine = focusKey && this.dd.champ(focusKey);
     const danger = mine ? threats({ me: mine, role: role.toUpperCase(), ally: { ...mates, [role.toUpperCase()]: mine }, foe: foes, record: this.store.versus(this.profile?.id) }) : null;
-    const game = mine ? this.#personal(gamePlan({ role: role.toUpperCase(), me: mine, ally: { ...mates, [role.toUpperCase()]: mine }, foe: foes, team: d.team || null, level: this.level, meta: this.meta, stats: clearStats(this.mains.games(focusKey)) })) : null;
+    const game = mine ? this.#personal(gamePlan({ role: role.toUpperCase(), me: mine, ally: { ...mates, [role.toUpperCase()]: mine }, foe: foes, team: d.team || null, level: this.level, meta: this.meta, record: this.store.byLength(this.profile?.id, focusKey), stats: clearStats(this.mains.games(focusKey)) })) : null;
     if (game) game.partial = Object.keys(mates).length < 4 || Object.keys(foes).length < 5;
     return { ...d, game, threats: danger, role, ...s, locked, picks: locked ? [] : s.picks, plan, needs: needs(d.enemies, this.dd).map(({ match, ...n }) => n), matches: this.meta.data.matches, comp: await this.comp(d.allies, focusKey) };
   }

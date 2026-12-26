@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { shrink } from './draft.js';
 import { firstClear } from './pathing.js';
+import { gankOdds, tempo } from './tempo.js';
 
 /**
  * Plan de partie : quelle voie jouer, pourquoi, et quoi faire à chaque phase, selon ton poste, ton champion et ton élo.
@@ -42,7 +43,7 @@ function rateLane(lane, x) {
   if (!a.length) return { lane, score: -9, allies: a, foes: f, good, bad, carry: null };
 
   const late = a.filter((c) => is('late', c)); const early = a.filter((c) => is('early', c)); const cc = a.filter((c) => is('setup', c));
-  const stuck = f.filter((c) => is('immobile', c)); const quick = f.filter((c) => is('mobile', c)); const tough = f.filter((c) => is('tough', c)); const scary = f.filter((c) => is('late', c));
+  const stuck = f.filter((c) => is('immobile', c)); const quick = f.filter((c) => is('mobile', c) && !C.trap[c.id]); const tough = f.filter((c) => is('tough', c)); const scary = f.filter((c) => is('late', c));
   if (cc.length) add(cc.length > 1 ? 1.1 : 0.8, `${list(cc)} ${cc.length > 1 ? 'ont' : 'a'} de quoi bloquer la cible : le gank est plus facile à réussir.`);
   else if (f.length) add(-0.4, `${list(a)} ${a.length > 1 ? 'bloquent' : 'bloque'} mal les cibles : le gank dépend surtout de toi.`);
   if (stuck.length) add(0.9 * (stuck.length / f.length) + 0.2, `${list(stuck)} n'${stuck.length > 1 ? 'ont' : 'a'} pas de dash : sans Saut éclair, difficile de s'enfuir.`);
@@ -51,6 +52,7 @@ function rateLane(lane, x) {
   if (late.length) add(0.8, `${list(late)} ${late.length > 1 ? 'montent' : 'monte'} en puissance avec le temps : de l'or tôt fait gagner la fin de partie.`);
   else if (early.length) add(0.6, `${list(early)} ${early.length > 1 ? 'dominent' : 'domine'} en début de partie : c'est tôt que l'aide rapporte le plus.`);
   if (scary.length) add(0.4, `${list(scary)} ${scary.length > 1 ? 'deviennent une menace' : 'devient une menace'} plus tard : autant prendre de l'avance tôt.`);
+  const trap = f.filter((c) => C.trap[c.id]); if (trap.length) add(-(trap.some((c) => is('mobile', c)) ? 1 : 0.5) * (trap.length / f.length), `${trap[0].name} ${C.trap[trap[0].id]}.`);
   if (a.every((c) => is('tough', c))) add(-0.5, `${list(a)} peut tenir sa voie sans aide.`);
   if (lane === 'BOTTOM' && f.length) add(x.level === 'bas' ? 0.7 : 0.5, 'Deux cibles d\'un coup, et le Dragon est juste à côté.');
   if (lane === 'MIDDLE') add(-0.3, 'La voie est courte : la cible rentre vite sous sa tour.');
@@ -150,7 +152,7 @@ const BUILD = { JUNGLE: jungle, TOP: topLane, MIDDLE: midLane, BOTTOM: adc, UTIL
 /**
  * @param slots { ally: {TOP: champion, ...}, foe: {...} } champions Data Dragon par poste (les manquants sont permis)
  */
-export function gamePlan({ role, me, ally, foe, team = null, mode = 'CLASSIC', level, meta = null, stats = null, items = null }) {
+export function gamePlan({ role, me, ally, foe, team = null, mode = 'CLASSIC', level, meta = null, stats = null, items = null, record = null }) {
   if (!BUILD[role] || !me) return null;
   const roleOf = (c, enemy) => Object.keys(enemy ? foe : ally).find((r) => (enemy ? foe : ally)[r] === c) || role;
   const x = { me, role, ally, foe, team, meta, roleOf, level: level.key, vs: foe[role] || null, L: (a, b, c) => ({ bas: a, moyen: b, haut: c })[level.key] };
@@ -168,13 +170,13 @@ export function gamePlan({ role, me, ally, foe, team = null, mode = 'CLASSIC', l
   if (clear?.kind === 'three' && phases[1].title === 'Camps, puis gank') phases[1].do = `Après ce premier gank, réussi ou non : ${phases[1].do.charAt(0).toLowerCase()}${phases[1].do.slice(1)}`;
   // Swiftplay va plus vite : mêmes étapes, bornes rapprochées.
   const k = mode === 'SWIFTPLAY' ? 0.7 : 1;
-  const pub = (l) => ({ lane: l.lane, allies: l.allies.map(ref), foes: l.foes.map(ref), why: l.good.slice(0, 3), against: l.bad.slice(0, 2) });
+  const pub = (l) => ({ lane: l.lane, allies: l.allies.map(ref), foes: l.foes.map(ref), why: l.good.slice(0, 3), against: l.bad.slice(0, 2), odds: role === 'JUNGLE' ? gankOdds(l.allies, l.foes) : null });
   const { A, B } = x; const leave = role === 'JUNGLE' && rated.length === 3 ? rated[2] : null; const close = rated.length > 1 && A.score - B.score < 0.35;
   return {
     role, champ: ref(me), level, style, headline: role === 'JUNGLE' ? `Joue ${LANE[A.lane].le}` : phases[1].title, second: role === 'JUNGLE' && rated.length > 1 ? `puis ${LANE[B.lane].le}` : null, close,
     first: pub(A), then: rated.length > 1 ? pub(B) : null, leave: leave && pub(leave),
     change: role === 'JUNGLE' && rated.length > 1 ? `${cap(LANE[A.lane].le)} a déjà deux morts de retard sans toi ? Passe ${LANE[B.lane].a}. Aide la voie qui gagne, pas celle qui coule.` : null,
-    clear,
+    clear, tempo: tempo({ me, role, ally, foe, record }),
     phases: phases.map((p) => ({ ...p, from: Math.round(p.from * k), to: p.to >= 9999 ? null : Math.round(p.to * k) })),
   };
 }

@@ -103,3 +103,10 @@ test('base : réponses de quiz et bilans par adversaire', () => {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'rw-quiz-')); const s = new Store(dir); s.answer('moi', { game: 'g', qid: 'q', kind: 'seul', choice: 'farm', result: 0, did: 0 }); s.answer('moi', { game: 'g', qid: 'q', kind: 'seul', choice: 'group', result: 1, did: 0 });
   assert.equal(s.answers('moi').length, 1); assert.equal(s.answers('moi')[0].result, 1); assert.equal(s.answers('autre').length, 0); const g = load(4, { meRole: 'JUNGLE' }); s.save(g, { account: 'moi', queueId: 420, engine: 1 }); assert.equal(s.versus('moi')[g.opponent.champ.key].games, 1); s.close(); try { rmSync(dir, { recursive: true, force: true }); } catch { /* fichier encore ouvert sous Windows */ }
 });
+
+test('jungle : temps passé sur une voie déjà perdue pendant qu\'une autre pouvait porter', () => {
+  const at = { 6: [2000, 12600], 9: [2000, 12600], 12: [2000, 12600] }; let cs = 0; const route = Array.from({ length: 17 }, (_, m) => { if (m > 0 && !at[m]) cs += 4; return [...(at[m] || CAMP), cs]; });
+  const run = (topGap, botGap) => { const c = game(route); for (const [m, f] of c.M.frames.entries()) { f.p[1].gold -= m >= 4 ? topGap : 0; f.p[4].gold += m >= 4 ? botGap : 0; } return analyzeJungle(c, none); };
+  const j = run(1500, 900); assert.deepEqual([j.sink.lane, j.sink.visits, j.sink.hits, j.sink.other.lane, j.sink.other.visits], ['top', 3, 0, 'bottom', 0]); assert.match(j.notes.map((n) => n.text).join(), /3 passages en haut, une voie déjà à 1500 or de retard, pour 0 kill\. En bas, l'écart était de \+900 et tu y es passé zéro fois/);
+  assert.equal(run(0, 0).sink, null); assert.equal(run(1500, -1200).sink.other.lane, 'middle');
+});

@@ -60,14 +60,25 @@ export function analyzeJungle(c, objectives) {
   }
   for (const k of kills.filter((x) => x.t <= 840 && c.mine(x) && inv(x, me.id) && c.byId[x.victim]?.role !== 'jungle')) raw.push({ t: k.t, lane: LANE_OF[c.byId[k.victim]?.role] || (k.x !== undefined && onLane(k)) || 'middle', hit: true });
   raw.sort((a, b) => a.t - b.t).forEach(add);
+  // Écart d'or de la voie à un instant donné, sans compter les junglers.
+  const laneGold = (lane, t) => { const g = (l) => sum(l.filter((p) => LANE_OF[p.role] === lane), (p) => c.at(t, p.id, 'gold') || 0); return M.goldIsEstimate ? null : Math.round(g(c.allies) - g(c.foes)); };
   const pace = (jcs(me.id, 840) || 0) / 13; // sbires de jungle par minute, sur la même période
   for (const v of visits) {
     const death = c.deathsOf[me.id].some((d) => d.from >= v.t - 45 && d.from <= v.end + 45);
     v.result = v.hit ? 'réussi' : death ? 'mort' : 'sans résultat';
     const got = (jcs(me.id, v.end + 60) || 0) - (jcs(me.id, Math.max(60, v.t - 60)) || 0); v.missed = Math.max(0, Math.round((pace * ((v.end - v.t + 120) / 60) - got) / CAMP));
-    v.text = `${LANE_FR[v.lane].replace(/^./, (x) => x.toUpperCase())} : ${{ réussi: 'un kill ou un assist', mort: 'tu y meurs', 'sans résultat': 'aucun kill autour' }[v.result]}${v.missed ? `, environ ${v.missed} camp${v.missed > 1 ? 's' : ''} de moins que ton rythme` : ', sans retard sur tes camps'}.`;
+    v.gold = laneGold(v.lane, Math.max(0, v.t - 15));
+    v.text = `${LANE_FR[v.lane].replace(/^./, (x) => x.toUpperCase())} : ${{ réussi: 'un kill ou un assist', mort: 'tu y meurs', 'sans résultat': 'aucun kill autour' }[v.result]}${v.missed ? `, environ ${v.missed} camp${v.missed > 1 ? 's' : ''} de moins que ton rythme` : ', sans retard sur tes camps'}.${v.gold !== null && Math.abs(v.gold) >= 800 ? ` La voie avait ${Math.abs(Math.round(v.gold / 100) * 100)} or ${v.gold > 0 ? 'd\'avance' : 'de retard'}.` : ''}`;
   }
   const hits = visits.filter((v) => v.hit).length; const ganks = { list: visits.map(({ t, lane, result, missed, text }) => ({ t, lane, result, missed, text })), total: visits.length, hits, deaths: visits.filter((v) => v.result === 'mort').length, missed: sum(visits.filter((v) => !v.hit), (v) => v.missed), rate: visits.length ? hits / visits.length : null };
+
+  // Temps passé à sauver une voie déjà perdue, pendant qu'une autre pouvait porter la partie.
+  let sink = null;
+  if (!M.goldIsEstimate && M.duration >= 900) for (const lane of ['top', 'middle', 'bottom']) {
+    const l = visits.filter((v) => v.lane === lane && v.gold <= -800); if (l.length < 2 || (sink && l.length <= sink.visits)) continue;
+    const other = ['top', 'middle', 'bottom'].filter((x) => x !== lane).map((x) => ({ lane: x, gold: laneGold(x, l[0].t), visits: visits.filter((v) => v.lane === x && v.t >= l[0].t).length })).sort((a, b) => b.gold - a.gold)[0];
+    sink = { lane, visits: l.length, hits: l.filter((v) => v.hit).length, gold: l[0].gold, end: laneGold(lane, 840), other };
+  }
 
   // ---------- C. Objectifs et invasions ----------
   const count = (types) => { const l = epics.filter((o) => types.includes(o.type)); return { ours: sum(l.filter((o) => o.ours), (o) => (o.type === 'grub' ? 1 : o.n)), total: sum(l, (o) => (o.type === 'grub' ? 1 : o.n)), there: l.filter((o) => o.present).length, seen: l.length }; };
@@ -91,9 +102,10 @@ export function analyzeJungle(c, objectives) {
   if (opp && path.oppCamps - path.camps >= 4) say(0.6 + (path.oppCamps - path.camps) / 8, `${path.oppCamps - path.camps} camps de moins que ${opp.champ.name} à ${mmss(cut)}.`, 'Un tour complet entre deux ganks : c\'est l\'or le plus sûr de ton poste.');
   if (ganks.total >= 4 && ganks.rate < 0.34) say(1.1, `${ganks.hits} gank${ganks.hits > 1 ? 's' : ''} réussi${ganks.hits > 1 ? 's' : ''} sur ${ganks.total} passages en voie, pour environ ${ganks.missed} camps abandonnés.`, 'N\'entre que si la vague est de ton côté ou si l\'adversaire n\'a plus de quoi fuir.');
   if (ganks.total <= 1 && path.camps < (path.oppCamps || 0)) say(0.9, `Presque aucun passage en voie avant 14:00, et moins de camps que ${opp.champ.name}.`, 'Sans gank, tu dois au moins gagner au farm. Sinon, passe par la voie prévue au plan entre deux tours.');
+  if (sink && sink.end <= -800 && sink.other.gold >= -200 && sink.other.visits < sink.visits) say(1.3, `${sink.visits} passages ${LANE_FR[sink.lane]}, une voie déjà à ${Math.abs(Math.round(sink.gold / 100) * 100)} or de retard, pour ${sink.hits} kill${sink.hits > 1 ? 's' : ''}. ${LANE_FR[sink.other.lane].replace(/^./, (x) => x.toUpperCase())}, l'écart était de ${sink.other.gold >= 0 ? '+' : '−'}${Math.abs(Math.round(sink.other.gold / 100) * 100)} et tu y es passé ${sink.other.visits ? `${sink.other.visits} fois` : 'zéro fois'}.`, 'Une voie à deux morts de retard : une seule tentative, puis tu joues celle qui peut encore gagner.');
   const missedObj = epics.filter((o) => !o.ours && !o.present && o.key === 'absent').length; if (missedObj >= 2) say(1.2, `${missedObj} objectifs perdus alors que tu étais en vie et loin.`, 'À une minute de l\'apparition, tes camps se prennent du côté de l\'objectif.');
   if (lostIn >= 2) say(1, `${lostIn} morts dans la jungle adverse avant 25:00.`, 'Entre seulement quand leur jungler vient d\'être vu ailleurs, prends un camp et ressors.');
-  return { path, ganks, control, raids, lostIn, deep: deep(me.id, m), duel, notes: notes.sort((a, b) => b.w - a.w).slice(0, 3).map(({ text, do: d }) => ({ text, do: d })) };
+  return { path, ganks, sink, control, raids, lostIn, deep: deep(me.id, m), duel, notes: notes.sort((a, b) => b.w - a.w).slice(0, 3).map(({ text, do: d }) => ({ text, do: d })) };
 }
 
 /** Mesures gardées en base, pour suivre l'évolution de partie en partie. */

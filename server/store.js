@@ -45,5 +45,7 @@ export class Store {
   answer(account, a) { this.db.prepare('INSERT OR REPLACE INTO quiz VALUES(?,?,?,?,?,?,?,?)').run(account ?? '', a.game, a.qid, a.kind, a.choice, a.result, a.did, Date.now()); }
   /** Bilan face à chaque adversaire direct. */
   versus(account) { return Object.fromEntries(this.db.prepare('SELECT opp, count(*) n, sum(win) w FROM games WHERE usable=1 AND opp IS NOT NULL AND (account=? OR account IS NULL) GROUP BY opp').all(account ?? '').map((r) => [r.opp, { games: r.n, wins: r.w }])); }
+  /** Bilan avec un champion, parties courtes et longues (25 min). */
+  byLength(account, champ) { return this.db.prepare('SELECT duration >= 1500 AS long, count(*) n, sum(win) w FROM games WHERE usable=1 AND champ=? AND (account=? OR account IS NULL) GROUP BY long').all(champ, account ?? '').map((r) => ({ long: Boolean(r.long), games: r.n, wins: r.w })); }
   close() { try { this.db.close(); } catch { /* déjà fermée */ } }
 }
