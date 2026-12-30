@@ -13,7 +13,7 @@ import { generateGame, toLcuGame, toLcuTimeline } from '../tools/generate.js';
 const { version } = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url)));
 
 test('nouveautés : la version en cours a ses notes, et leurs images existent', () => {
-  const n = localNews().find((x) => x.version === version); assert.ok(n?.title && n.new.length, `notes manquantes pour ${version}`);
+  const n = localNews().find((x) => x.version === version); assert.ok(n?.title && n.new.length + n.better.length + n.fixed.length, `notes manquantes pour ${version}`);
   for (const h of n.highlights) if (h.img) assert.ok(fs.existsSync(new URL(`../ui/img/news/${h.img}`, import.meta.url)), h.img);
 });
 

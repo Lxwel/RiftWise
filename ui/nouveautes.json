@@ -1,5 +1,18 @@
 [
  {
+  "version": "0.9.1",
+  "title": "Des questions d'objectif plus justes.",
+  "intro": "",
+  "highlights": [],
+  "new": [],
+  "better": [
+   "Le nom de l'objectif est écrit dans la réponse : « Préparer le Dragon »"
+  ],
+  "fixed": [
+   "Le quiz pouvait conseiller de préparer un objectif en infériorité, ou quand leur groupe le tenait déjà"
+  ]
+ },
+ {
   "version": "0.9.0",
   "title": "Un quiz sur la vraie carte, et une interface plus claire.",
   "intro": "Tes situations de jeu se lisent maintenant sur la carte officielle de la Faille, avec les niveaux, les objectifs et les adversaires repérés.",

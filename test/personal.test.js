@@ -79,7 +79,7 @@ test('quiz : aucune réponse ne domine, les trois difficultés existent, les chi
   const best = {}; const s = pickSession(LIB, [], { n: 30 }, RND()); for (const x of s) { const b = find(x).answer.best[0]; best[b] = (best[b] || 0) + 1; }
   assert.ok(Math.max(...Object.values(best)) <= 14, JSON.stringify(best)); assert.equal(Object.keys(best).length, 4);
   const Q = LIB.flatMap((g) => g.coach.quiz); assert.equal(new Set(Q.map((q) => q.level)).size, 3); assert.ok(new Set(Q.map((q) => q.cat)).size >= 6);
-  for (const q of Q) { assert.equal(catOf(q.kind), q.cat); const [, a, b] = q.info[0].v.match(/^(\d) contre (\d)/).map(Number); if (q.kind === 'echange') assert.ok(a < b); if (q.kind === 'avantage') assert.ok(a >= b + 2 && q.answer.effects.prep.includes(`à ${a} contre ${b}`)); if (q.kind === 'nombre') assert.match(q.answer.why, /Combat/); }
+  for (const q of Q) { assert.equal(catOf(q.kind), q.cat); const [, a, b] = q.info[0].v.match(/^(\d) contre (\d)/).map(Number); if (q.kind === 'echange') assert.ok(a < b); if (q.kind === 'avantage') assert.ok(a >= b + 2 && q.answer.effects.prep.includes(`à ${a} contre ${b}`)); if (q.kind === 'nombre') assert.match(q.answer.why, /Combat/); if (['objectif', 'seul'].includes(q.kind) && q.answer.best.includes('prep')) assert.ok(a >= b, `${q.id} : ${a} contre ${b}`); }
 });
 
 test('style : rien sous dix parties, traits comparés aux adversaires directs, équilibre reconnu', () => {
