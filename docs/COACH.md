@@ -118,8 +118,20 @@ Trois au plus, avec quoi faire à ton poste. Établi avant la partie avec les fi
 
 ## Replay Quiz (`server/coach/quiz.js`)
 
-Des moments réels, coupés avant la suite. La bonne réponse suit les règles de l'analyse d'après-match, avec une confiance d'au moins 50 %. Les adversaires restent cachés avant ta réponse. Les bonnes réponses sont tirées de façon équilibrée, pour qu'aucune ne domine. Un objectif hors d'atteinte n'est jamais proposé. Les conséquences sous chaque choix sont des lectures ; seule la suite réelle est certaine.
+Des moments réels, arrêtés juste avant la suite. Six par partie au plus, espacés d'une minute.
 
+- **Huit sujets** : macro, objectifs, vagues, positionnement, combat, vision, jungler, économie. Chaque situation vient d'une règle de l'analyse, jamais d'un scénario inventé.
+- **Carte** : `map/map11.png` de Data Dragon. Bords de l'image = coordonnées (-120, -120) à (14870, 14980).
+- **Positions** : une par minute. `gap` est l'écart avec le relevé le plus proche ; au-delà de 12 secondes, l'anneau est en pointillé et ta zone probable est tracée.
+- **Adversaires** : avant la réponse, seulement ceux qui ont participé à un kill, un objectif ou une tour dans les 30 dernières secondes. Les autres sont comptés « sans signe ».
+- **Vision** : nombre de balises posées. Leur emplacement et le champ de vision n'existent dans aucune API.
+- **Réponses** : `best` (une ou plusieurs), `ok` (acceptable), le reste à éviter ici. Une situation peut avoir plusieurs bonnes réponses.
+- **Difficulté** : monte quand plusieurs choix se défendent ou qu'un objectif détourne l'attention, baisse quand le nombre parle de lui-même.
+- **Session** : dix questions, une sur deux dans les sujets des erreurs prioritaires. Enregistrée dans `quiz_sessions`, donc reprise après fermeture.
+
+## Nouveautés (`ui/nouveautes.json`, `server/news.js`)
+
+Chaque version doit y avoir son entrée : un test le vérifie. Le fichier est joint à la version GitHub ; l'appli le lit avant d'installer, puis montre la copie locale après. Le contenu téléchargé est réduit à du texte court.
 ## Quand un champion est fort, quelles voies sont dures à ganker (`server/engine/tempo.js`)
 
 Établi avant la partie. Chaque champion a trois niveaux (creux, correct, pic) : avant 14:00, de 14:00 à 25:00, après 25:00. Fiches écrites à la main. Locke et Zaahen n'en ont pas : trop récents pour un repère honnête. La difficulté d'un gank vient de la mobilité, des sorts qui cassent un gank, de la résistance et du contrôle de ton allié.

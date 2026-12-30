@@ -13,7 +13,7 @@ import { EXERCISES } from './training.js';
 import { round1, signed, sum } from '../util.js';
 
 /** À augmenter quand une règle change : les parties déjà analysées sont alors recalculées. */
-export const ENGINE = 9;
+export const ENGINE = 10;
 const fr = (v) => String(round1(v)).replace('.', ',');
 const n = (v, one, many = `${one}s`) => `${v} ${v > 1 ? many : one}`;
 
@@ -79,5 +79,5 @@ export function coachReport(M, dd, A, teamDiff) {
     { label: 'Qui a frappé qui', ok: Boolean(role?.detail), note: role?.detail ? 'dégâts reçus par chaque ennemi avant sa mort' : 'demande ta clé Riot' },
     { label: 'Vagues, échanges de coups, sorts utilisés, champ de vision', ok: false, note: 'fournis par aucune API : à revoir en replay' },
   ];
-  return { engine: ENGINE, deaths, objectives: objectives.list, fights, lane, economy, jungle, role, quiz: buildQuiz(c, { deaths, objectives: objectives.list, fights, windows: A.windows, teamDiff }), findings: found.slice(0, 5), minor: found.slice(5), index, judged, metrics, sources };
+  return { engine: ENGINE, deaths, objectives: objectives.list, fights, lane, economy, jungle, role, quiz: buildQuiz(c, { deaths, objectives: objectives.list, fights, windows: A.windows, teamDiff, lane, invades: A.invades }), findings: found.slice(0, 5), minor: found.slice(5), index, judged, metrics, sources };
 }

@@ -127,7 +127,7 @@ export class DataDragon {
 
   /** Images servies depuis un cache disque local. */
   async image(rel) {
-    if (!/^(champion|item|spell|perk)\/[\w./-]+\.png$/i.test(rel) || rel.includes('..')) return null;
+    if (!/^((champion|item|spell|perk)\/[\w./-]+|map\/map11)\.png$/i.test(rel) || rel.includes('..')) return null;
     const isPerk = rel.startsWith('perk/');
     const file = isPerk ? path.join(this.dir, 'perk', rel.slice(5)) : path.join(this.dir, this.version || 'x', 'img', rel);
     if (fs.existsSync(file)) return fs.promises.readFile(file);

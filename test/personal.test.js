@@ -6,7 +6,7 @@ import { analyze } from '../server/postgame/analyze.js';
 import { fromLcu } from '../server/postgame/normalize.js';
 import { buildContext } from '../server/coach/context.js';
 import { analyzeJungle, jungleTrend, maxCamps } from '../server/coach/jungle.js';
-import { buildQuiz, hide, nextQuestion, quizStats, score } from '../server/coach/quiz.js';
+import { CATS, catOf, hide, pickSession, quizStats, score, stock, weakCats } from '../server/coach/quiz.js';
 import { NEED, personalize, playStyle } from '../server/coach/style.js';
 import { habits } from '../server/coach/habits.js';
 import { threats } from '../server/engine/threats.js';
@@ -52,29 +52,34 @@ test('toutes les analyses de jungle et de quiz : phrases complètes, parts qui f
   for (let s = 1; s <= 60; s++) {
     const a = load(s, { meRole: R[s % 5].toUpperCase(), minutes: 22 + (s % 14) }); assert.doesNotMatch(JSON.stringify([a.coach.jungle, a.coach.quiz, a.coach.findings]), /undefined|NaN|\[object/, `partie ${s}`);
     if (a.coach.jungle) { const p = a.coach.jungle.path; assert.ok(Math.abs(p.farm + p.action + p.empty + p.base + p.dead - 1) < 1e-9); assert.ok(a.coach.jungle.notes.length <= 3); }
-    assert.ok(a.coach.quiz.length <= 4);
-    for (const q of a.coach.quiz) { n += 1; kinds.add(q.kind); assert.equal(q.options.length, 4); assert.deepEqual(q.options.map((o) => o.id), ['fight', 'farm', 'prep', 'group']); assert.ok(q.answer.best.length >= 1 && q.answer.why && q.answer.next && q.answer.didText); for (const o of q.options) assert.ok(q.answer.effects[o.id], `${q.kind} ${o.id}`); assert.ok(q.facts.length >= 4); }
+    assert.ok(a.coach.quiz.length <= 6);
+    for (const q of a.coach.quiz) { n += 1; kinds.add(q.kind); assert.equal(q.options.length, 4); assert.deepEqual(q.options.map((o) => o.id), ['fight', 'farm', 'prep', 'group']); assert.ok(q.answer.best.length >= 1 && q.answer.why && q.answer.next && q.answer.didText); for (const o of q.options) assert.ok(q.answer.effects[o.id], `${q.kind} ${o.id}`); assert.ok(q.info.length >= 7 && q.story && CATS[q.cat] && q.level >= 1 && q.level <= 3 && q.answer.trap); assert.equal(q.answer.keys.length, 6); assert.ok(q.answer.keys.some((k) => k.weighs)); if (['seul', 'jungler', 'balise'].includes(q.kind)) assert.match(q.story, /Aucun allié/); }
   }
   assert.ok(n > 60, `${n} questions`); assert.ok(kinds.size >= 4, [...kinds].join());
 });
 
-test('quiz : la question ne révèle ni la réponse ni les adversaires', () => {
-  const g = load(8, { meRole: 'JUNGLE' }); const q = g.coach.quiz[0]; const h = hide(q, g); assert.equal(h.answer, undefined); assert.equal(h.conf, undefined); assert.doesNotMatch(JSON.stringify(h), /"foes"|"best"|"did"/);
+test('quiz : la question ne révèle ni la réponse ni les adversaires cachés', () => {
+  const g = load(8, { meRole: 'JUNGLE' }); const q = g.coach.quiz[0]; const h = hide(q, g); assert.equal(h.answer, undefined); assert.equal(h.conf, undefined); assert.doesNotMatch(JSON.stringify(h), /"foes":\[|"best"|"did"/);
+  for (const x of Array.from({ length: 30 }, (_, i) => load(i + 1, { meRole: R[i % 5].toUpperCase() })).flatMap((y) => y.coach.quiz)) { assert.ok(x.map.seen.every((o) => o.ago >= 0 && o.ago <= 30)); assert.ok(x.map.seen.length <= x.answer.foes.length); assert.ok(x.map.me.gap >= 0); }
   assert.equal(score(q, q.answer.best[0]), 1); const bad = q.options.find((o) => !q.answer.best.includes(o.id) && !q.answer.ok.includes(o.id)); if (bad) assert.equal(score(q, bad.id), 0);
 });
 
-test('quiz : jamais deux fois la même tant qu\'il en reste, erreurs revues après deux jours', () => {
-  const games = [1, 2, 3, 4].map((s) => load(s, { meRole: 'JUNGLE' })); const all = games.flatMap((g) => g.coach.quiz); const answers = []; const seen = new Set();
-  for (let i = 0; i < all.length; i++) { const { question: q, left } = nextQuestion(games, answers, () => 0.3); assert.equal(left, all.length - i); const id = `${q.game}/${q.id}`; assert.ok(!seen.has(id)); seen.add(id); answers.unshift({ game: q.game, qid: q.id, kind: q.kind, result: i ? 1 : 0, did: 0, at: Date.now() }); }
-  assert.equal(nextQuestion(games, answers).question, null); answers.at(-1).at -= 3 * 86400000; assert.ok(nextQuestion(games, answers).question);
-  const st = quizStats(answers); assert.equal(st.n, all.length); assert.equal(st.real, 0); assert.equal(quizStats([]).score, null);
+const RND = (k = 0) => () => { k = (k * 9301 + 49297) % 233280; return k / 233280; }; const LIB = Array.from({ length: 40 }, (_, i) => load(i + 1, { meRole: R[i % 5].toUpperCase() })); const find = (x) => LIB.find((g) => g.id === x.game).coach.quiz.find((q) => q.id === x.qid);
+const reply = (x, result, at = Date.now()) => ({ ...x, kind: find(x).kind, result, did: 0, at });
+
+test('quiz : une session ne répète rien, vise les erreurs, puis revoit les ratés après deux jours', () => {
+  const s = pickSession(LIB, [], { weak: ['economie'] }, RND()); assert.equal(s.length, 10); assert.equal(new Set(s.map((x) => `${x.game}/${x.qid}`)).size, 10); assert.ok(s.filter((x) => find(x).cat === 'economie').length >= 5);
+  assert.ok(pickSession(LIB, [], { mode: 'combat' }, RND()).every((x) => find(x).cat === 'combat'));
+  const all = LIB.flatMap((g) => g.coach.quiz.map((q) => ({ game: g.id, qid: q.id }))); const done = all.map((x, i) => reply(x, i < 3 ? 0 : 1)); assert.equal(pickSession(LIB, done, {}, RND()).length, 0);
+  assert.equal(pickSession(LIB, done, { mode: 'revoir' }, RND()).length, 3); assert.equal(stock(LIB, done).wrong, 3); assert.equal(stock(LIB, done).left, 0); done.slice(0, 2).forEach((a) => { a.at -= 3 * 86400000; }); assert.equal(pickSession(LIB, done, {}, RND()).length, 2);
+  const st = quizStats(done); assert.equal(st.wrong, 3); assert.equal(st.right + st.half + st.wrong, st.n); assert.equal(quizStats([]).score, null); assert.deepEqual(weakCats(['gold', 'badfight', 'target']), ['economie', 'combat']);
 });
 
-test('quiz : aucune réponse ne domine, et les chiffres affichés collent à l\'explication', () => {
-  const games = Array.from({ length: 40 }, (_, i) => load(i + 1, { meRole: R[i % 5].toUpperCase() })); const answers = []; const best = {}; let k = 0; const rnd = () => { k = (k * 9301 + 49297) % 233280; return k / 233280; };
-  for (let i = 0; i < 30; i++) { const { question: q } = nextQuestion(games, answers, rnd); const full = games.find((g) => g.id === q.game).coach.quiz.find((x) => x.id === q.id); best[full.answer.best[0]] = (best[full.answer.best[0]] || 0) + 1; answers.unshift({ game: q.game, qid: q.id, kind: q.kind, result: 1, did: 1, at: Date.now() }); }
-  assert.ok(Math.max(...Object.values(best)) <= 18, JSON.stringify(best)); assert.ok(Object.keys(best).length >= 3);
-  for (const q of games.flatMap((g) => g.coach.quiz)) { const [, a, b] = q.facts[0].match(/^(\d) contre (\d)/).map(Number); if (q.kind === 'echange') assert.ok(a < b); if (q.kind === 'avantage') assert.ok(a >= b + 2 && q.answer.effects.prep.includes(`à ${a} contre ${b}`)); if (q.kind === 'objectif' && q.answer.did === 'fight' && /Tu meurs/.test(q.answer.didText)) assert.ok(a >= 4); }
+test('quiz : aucune réponse ne domine, les trois difficultés existent, les chiffres collent à l\'explication', () => {
+  const best = {}; const s = pickSession(LIB, [], { n: 30 }, RND()); for (const x of s) { const b = find(x).answer.best[0]; best[b] = (best[b] || 0) + 1; }
+  assert.ok(Math.max(...Object.values(best)) <= 14, JSON.stringify(best)); assert.equal(Object.keys(best).length, 4);
+  const Q = LIB.flatMap((g) => g.coach.quiz); assert.equal(new Set(Q.map((q) => q.level)).size, 3); assert.ok(new Set(Q.map((q) => q.cat)).size >= 6);
+  for (const q of Q) { assert.equal(catOf(q.kind), q.cat); const [, a, b] = q.info[0].v.match(/^(\d) contre (\d)/).map(Number); if (q.kind === 'echange') assert.ok(a < b); if (q.kind === 'avantage') assert.ok(a >= b + 2 && q.answer.effects.prep.includes(`à ${a} contre ${b}`)); if (q.kind === 'nombre') assert.match(q.answer.why, /Combat/); }
 });
 
 test('style : rien sous dix parties, traits comparés aux adversaires directs, équilibre reconnu', () => {

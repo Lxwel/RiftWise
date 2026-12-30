@@ -1,4 +1,5 @@
 import { EventEmitter } from 'node:events';
+import fs from 'node:fs';
 import path from 'node:path';
 import { Settings, defaultDataDir } from './settings.js';
 import { DataDragon } from './sources/ddragon.js';
@@ -14,7 +15,7 @@ import { threats } from './engine/threats.js';
 import { jungleTrend } from './coach/jungle.js';
 import { personalize, playStyle } from './coach/style.js';
 import { jobOf, roleAdvice, roleTrend } from './coach/role.js';
-import { hide, nextQuestion, quizStats, score } from './coach/quiz.js';
+import { CATS, catOf, hide, pickSession, quizStats, score, stock, weakCats } from './coach/quiz.js';
 import { clearStats } from './engine/pathing.js';
 import { MainsStore, summarize } from './engine/mains.js';
 import { liveWarnings } from './engine/warnings.js';
@@ -29,6 +30,7 @@ import { fromLcu, fromRecording, QUEUES } from './postgame/normalize.js';
 import { LpLog, homeStats } from './profile.js';
 import { readComp } from './engine/comp.js';
 import { reminder } from './engine/reminders.js';
+import { between, cleanNews, localNews } from './news.js';
 import { analyze, trends } from './postgame/analyze.js';
 import { readJson, writeJson, sleep } from './util.js';
 
@@ -38,9 +40,12 @@ const VERSION = readJson(new URL('../package.json', import.meta.url), {}).versio
 export class App extends EventEmitter {
   constructor({ dataDir = defaultDataDir(), demo = false } = {}) {
     super();
-    this.update = { version: VERSION, state: 'dev', next: null, percent: 0, error: null };
-    this.demo = demo; this.dataDir = dataDir;
+    this.update = { version: VERSION, state: 'dev', next: null, percent: 0, error: null, news: null, size: null, wanted: false };
+    this.demo = demo; this.dataDir = dataDir; const known = fs.existsSync(path.join(dataDir, 'riftwise.db'));
     this.settings = new Settings(dataDir);
+    // Première installation : rien à annoncer. Sinon, tout ce qui est arrivé depuis la dernière version vue.
+    const seen = this.settings.value.newsSeen; if (!known && !seen) this.settings.update({ newsSeen: VERSION });
+    const news = known || seen ? localNews() : []; const fresh = seen ? between(news, seen, VERSION) : news.filter((n) => n.version === VERSION); this.whatsnew = fresh.length ? fresh.slice(0, 5) : null;
     this.dd = new DataDragon(dataDir);
     this.lcu = new Lcu(this.settings);
     this.riot = new RiotApi(this.settings);
@@ -64,6 +69,9 @@ export class App extends EventEmitter {
   stop() { this.running = false; this.recorder.finish(); this.meta.stop(); this.mains.stop(); this.store.close(); }
   async #loop(fn, delay) { while (this.running) { try { await fn(); } catch (e) { console.error('[boucle]', e); } await sleep(delay()); } }
   changed() { this.emit('state', this.state()); }
+  newsRead() { this.whatsnew = null; this.settings.update({ newsSeen: VERSION }); this.changed(); return { ok: true }; }
+  /** Notes de la version à venir, lues sur GitHub par la mise à jour. */
+  setNews(raw, next) { const l = between(cleanNews(raw), VERSION, next); this.update.news = l.length ? l.slice(0, 5) : null; this.changed(); }
 
   // ---------- En jeu ----------
   async #tickLive() {
@@ -349,13 +357,13 @@ export class App extends EventEmitter {
     }
   }
 
-  progress(period, solo) {
-    const p = PERIODS.includes(period) ? period : 10; const games = this.#games(200, solo ? { queueId: 420 } : {});
+  progress(period, solo, champ = null) {
+    const p = PERIODS.includes(period) ? period : 10; const games = this.#games(200, { ...(solo && { queueId: 420 }), ...(champ && { champ }) });
     const rows = this.store.exercises(this.profile?.id); const all = this.#games(100);
     const see = (row) => track(row, all.filter((g) => g.date >= row.started && (!row.ended || g.date <= row.ended)).reverse());
     const h = habits(games, p); const active = rows.filter((r) => !r.ended).map(see);
     const plan = (key) => { const base = this.#baseline(key, games); if (base === null) return null; const target = EXERCISES[key].target(base, 1); return { theme: EXERCISES[key].theme, goal: EXERCISES[key].goal, how: EXERCISES[key].how, target: targetText(EXERCISES[key], target), length: LENGTH, need: NEED }; };
-    return { ...h, jungle: jungleTrend(games, p), style: this.style(), roles: this.roles(), available: games.length, total: this.store.count(this.profile?.id), priorities: h.priorities.map((x) => ({ ...x, plan: plan(x.key), active: active.some((a) => a.key === x.key) })), exercises: active, done: rows.filter((r) => r.ended && r.state !== 'arrêté').slice(0, 8).map(see).map((x, i) => ({ ...x, state: rows.filter((r) => r.ended && r.state !== 'arrêté')[i].state })) };
+    return { ...h, jungle: jungleTrend(games, p), style: this.style(), roles: this.roles(), champs: [...new Set(this.store.choices(this.profile?.id).map((x) => x.champ))].map((k) => this.dd.champRef(k)).filter(Boolean), available: games.length, total: this.store.count(this.profile?.id), priorities: h.priorities.map((x) => ({ ...x, plan: plan(x.key), active: active.some((a) => a.key === x.key) })), exercises: active, done: rows.filter((r) => r.ended && r.state !== 'arrêté').slice(0, 8).map(see).map((x, i) => ({ ...x, state: rows.filter((r) => r.ended && r.state !== 'arrêté')[i].state })) };
   }
   #baseline(key, games) { const v = games.slice(0, 10).map((g) => g.metrics?.[EXERCISES[key].metric]).filter((x) => x !== null && x !== undefined); return v.length >= 2 ? Math.round((v.reduce((a, b) => a + b, 0) / v.length) * 10) / 10 : null; }
 
@@ -372,13 +380,41 @@ export class App extends EventEmitter {
     this.changed(); return { ok: true };
   }
 
-  quiz() { const answers = this.store.answers(this.profile?.id); return { ...nextQuestion(this.#games(40), answers), stats: quizStats(answers) }; }
-  quizAnswer({ game, id, choice }) {
-    const g = this.store.get(String(game), ENGINE); const q = g?.coach?.quiz?.find((x) => x.id === id);
-    if (!q || !q.options.some((o) => o.id === choice)) return { ok: false, error: 'Question introuvable. Passe à la suivante.' };
-    const result = score(q, choice); const did = q.answer.did ? score(q, q.answer.did) : null;
-    this.store.answer(this.profile?.id, { game: String(game), qid: id, kind: q.kind, choice, result, did });
-    return { ...hide(q, g), answer: q.answer, choice, result, didScore: did, stats: quizStats(this.store.answers(this.profile?.id)) };
+  // ---------- Quiz ----------
+  #question(it) { const g = this.store.get(String(it.game), ENGINE); const q = g?.coach?.quiz?.find((x) => x.id === it.qid); return q ? { g, q } : null; }
+  #solved({ g, q }, it) { const did = q.answer.did ? score(q, q.answer.did) : null; return { ...hide(q, g), answer: q.answer, choice: it.choice, result: it.result, didScore: did }; }
+
+  /** Session en cours, question demandée (`at`) ou première sans réponse, score et historique. Rien n'est gardé seulement à l'écran. */
+  quiz(at = null) {
+    const acc = this.profile?.id; const games = this.#games(40); const answers = this.store.answers(acc); const weak = weakCats(habits(games, 20).priorities.map((x) => x.key)); const s = this.store.session(acc);
+    const out = { ...stock(games, answers), stats: quizStats(answers), weak: weak.map((k) => ({ key: k, label: CATS[k] })), busy: Boolean(this.job), session: null, view: null, recap: null, past: this.store.sessions(acc).map((x) => ({ id: x.id, at: x.ended, mode: CATS[x.mode] || null, n: x.items.length, score: x.items.reduce((v, i) => v + i.result, 0) / Math.max(1, x.items.length) })) };
+    if (!s) return out;
+    // Une mise à jour du moteur peut faire disparaître une question pas encore posée : on la retire, sans toucher aux réponses données.
+    if (!this.job) { const keep = s.items.filter((i) => i.result !== undefined || this.#question(i)); if (keep.length !== s.items.length) { s.items = keep; if (keep.length && keep.every((i) => i.result !== undefined)) s.ended = Date.now(); this.store.saveSession(s); } }
+    if (!s.items.length) return out;
+    const next = s.items.findIndex((i) => i.result === undefined); const last = next < 0 ? s.items.length - 1 : next; const i = Number.isInteger(at) ? Math.min(last, Math.max(0, at)) : last; const it = s.items[i]; const f = this.#question(it);
+    out.session = { id: s.id, mode: CATS[s.mode] || (s.mode === 'revoir' ? 'Tes erreurs' : null), index: i, next: next < 0 ? null : next, items: s.items.map((x) => ({ result: x.result ?? null })), ended: s.ended };
+    out.view = !f ? { missing: true, result: it.result ?? null } : it.result === undefined ? hide(f.q, f.g) : this.#solved(f, it);
+    if (s.ended) {
+      const l = s.items.map((x) => ({ x, f: this.#question(x) })); const rows = l.map(({ x, f: y }) => ({ kind: y?.q.kind || x.qid.split('-')[0], result: x.result, did: x.did ?? null }));
+      out.recap = { ...quizStats(rows), list: l.map(({ x, f: y }, n) => ({ n, result: x.result, t: y?.q.t ?? null, champ: y?.g.me.champ || null, category: CATS[catOf(y?.q.kind || x.qid.split('-')[0])], choice: y?.q.options.find((o) => o.id === x.choice)?.label || null, best: y ? y.q.answer.best.map((b) => y.q.options.find((o) => o.id === b).label) : [] })) };
+    }
+    return out;
+  }
+  quizStart({ mode }) {
+    const m = CATS[mode] || mode === 'revoir' ? mode : 'mix'; const acc = this.profile?.id; const games = this.#games(40);
+    const items = pickSession(games, this.store.answers(acc), { mode: m, weak: weakCats(habits(games, 20).priorities.map((x) => x.key)) });
+    if (!items.length) return { ok: false, error: 'Aucune situation disponible ici. Joue une partie, ou choisis une autre catégorie.' };
+    this.store.addSession(acc, m, items); return this.quiz();
+  }
+  quizAnswer({ choice, index }) {
+    const acc = this.profile?.id; const s = this.store.session(acc); const i = s ? s.items.findIndex((x) => x.result === undefined) : -1;
+    if (i < 0 || i !== Number(index)) return { ok: false, error: 'Cette question a déjà une réponse.' }; // double clic, ou réponse donnée sur un autre appareil
+    const f = this.#question(s.items[i]); if (!f || !f.q.options.some((o) => o.id === choice)) return { ok: false, error: 'Question introuvable. Relance une session.' };
+    const result = score(f.q, choice); const did = f.q.answer.did ? score(f.q, f.q.answer.did) : null;
+    this.store.answer(acc, { game: String(f.g.id), qid: f.q.id, kind: f.q.kind, choice, result, did }); Object.assign(s.items[i], { choice, result, did });
+    if (s.items.every((x) => x.result !== undefined)) s.ended = Date.now();
+    this.store.saveSession(s); return this.quiz(i);
   }
 
   async home() { const m = await this.matches(); return { clientConnected: m.clientConnected, recent: m.matches.slice(0, 5), stats: homeStats(m.matches) }; }
@@ -411,7 +447,7 @@ export class App extends EventEmitter {
         spells: this.spellsAllowed ? this.tracker.view(m.players, m.time, this.dd) : null,
       },
       profile: this.profile && { name: this.settings.value.prenom || this.profile.name, solo: this.profile.solo, flex: this.profile.flex, lp: this.profile.lp },
-      update: this.update,
+      update: this.update, whatsnew: this.whatsnew,
       sync: this.job && { ...this.job },
       draft: this.draft, meta: this.meta.status(), mains: { ...this.mains.status(), champ: this.dd.champRef(this.mains.job?.champ) }, settings: this.settings.public(),
     };

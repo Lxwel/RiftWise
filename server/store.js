@@ -15,7 +15,8 @@ export class Store {
       CREATE TABLE IF NOT EXISTS errors(game TEXT REFERENCES games(id) ON DELETE CASCADE, key TEXT, count INTEGER, cost INTEGER, severity INTEGER, confidence REAL, PRIMARY KEY(game, key));
       CREATE TABLE IF NOT EXISTS metrics(game TEXT REFERENCES games(id) ON DELETE CASCADE, key TEXT, value REAL, PRIMARY KEY(game, key));
       CREATE TABLE IF NOT EXISTS exercises(id INTEGER PRIMARY KEY, account TEXT, key TEXT, level INTEGER, baseline REAL, target REAL, started INTEGER, ended INTEGER, state TEXT);
-      CREATE TABLE IF NOT EXISTS quiz(account TEXT, game TEXT, qid TEXT, kind TEXT, choice TEXT, result REAL, did REAL, at INTEGER, PRIMARY KEY(account, game, qid));`);
+      CREATE TABLE IF NOT EXISTS quiz(account TEXT, game TEXT, qid TEXT, kind TEXT, choice TEXT, result REAL, did REAL, at INTEGER, PRIMARY KEY(account, game, qid));
+      CREATE TABLE IF NOT EXISTS quiz_sessions(id INTEGER PRIMARY KEY, account TEXT, mode TEXT, started INTEGER, ended INTEGER, items TEXT);`);
   }
   has(id, engine) { return Boolean(this.db.prepare('SELECT 1 FROM games WHERE id=? AND engine=?').get(id, engine)); }
   get(id, engine) { const r = this.db.prepare('SELECT report FROM games WHERE id=? AND engine=?').get(id, engine); return r ? JSON.parse(r.report) : null; }
@@ -41,6 +42,11 @@ export class Store {
   exercises(account) { return this.db.prepare('SELECT * FROM exercises WHERE account=? ORDER BY started DESC, id DESC').all(account ?? ''); }
   addExercise(account, x) { return Number(this.db.prepare('INSERT INTO exercises(account,key,level,baseline,target,started,state) VALUES(?,?,?,?,?,?,?)').run(account ?? '', x.key, x.level, x.baseline, x.target, x.started, 'en cours').lastInsertRowid); }
   endExercise(id, state) { this.db.prepare('UPDATE exercises SET state=?, ended=? WHERE id=? AND ended IS NULL').run(state, Date.now(), id); }
+  /** Sessions de quiz : la dernière est reprise telle quelle, même après avoir fermé l'appli. */
+  session(account) { const r = this.db.prepare('SELECT * FROM quiz_sessions WHERE account=? ORDER BY id DESC LIMIT 1').get(account ?? ''); return r ? { ...r, items: JSON.parse(r.items) } : null; }
+  sessions(account, limit = 8) { return this.db.prepare('SELECT * FROM quiz_sessions WHERE account=? AND ended IS NOT NULL ORDER BY id DESC LIMIT ?').all(account ?? '', limit).map((r) => ({ ...r, items: JSON.parse(r.items) })); }
+  addSession(account, mode, items) { this.db.prepare('DELETE FROM quiz_sessions WHERE account=? AND ended IS NULL').run(account ?? ''); this.db.prepare('INSERT INTO quiz_sessions(account,mode,started,items) VALUES(?,?,?,?)').run(account ?? '', mode, Date.now(), JSON.stringify(items)); }
+  saveSession(s) { this.db.prepare('UPDATE quiz_sessions SET items=?, ended=? WHERE id=?').run(JSON.stringify(s.items), s.ended ?? null, s.id); }
   answers(account) { return this.db.prepare('SELECT * FROM quiz WHERE account=? ORDER BY at DESC').all(account ?? ''); }
   answer(account, a) { this.db.prepare('INSERT OR REPLACE INTO quiz VALUES(?,?,?,?,?,?,?,?)').run(account ?? '', a.game, a.qid, a.kind, a.choice, a.result, a.did, Date.now()); }
   /** Bilan face à chaque adversaire direct. */

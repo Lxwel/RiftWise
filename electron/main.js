@@ -26,7 +26,7 @@ function lock(win) {
 }
 
 function createMain() {
-  mainWin = new BrowserWindow({ width: 1480, height: 920, minWidth: 760, minHeight: 560, backgroundColor: '#040c15', title: 'Riftwise', titleBarStyle: 'hidden', titleBarOverlay: { color: '#00000000', symbolColor: '#ffffff', height: 36 }, webPreferences });
+  mainWin = new BrowserWindow({ width: 1480, height: 920, minWidth: 760, minHeight: 560, backgroundColor: '#07111a', title: 'Riftwise', titleBarStyle: 'hidden', titleBarOverlay: { color: '#00000000', symbolColor: '#ffffff', height: 36 }, webPreferences });
   lock(mainWin);
   mainWin.loadURL(http.url);
   mainWin.on('closed', () => { mainWin = null; app.quit(); });

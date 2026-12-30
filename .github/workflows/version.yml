@@ -64,8 +64,9 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           V="v${{ needs.tests.outputs.version }}"
+          node tools/notes.js > notes.md
           gh release delete "$V" --yes 2>/dev/null || true
-          gh release create "$V" dist/Riftwise-Installation.exe dist/Riftwise-Installation.exe.blockmap dist/latest.yml --target "$GITHUB_SHA" --title "Riftwise ${V#v}" --notes "Télécharge **Riftwise-Installation.exe**. Si Riftwise est déjà installé, il se met à jour tout seul."
+          gh release create "$V" dist/Riftwise-Installation.exe dist/Riftwise-Installation.exe.blockmap dist/latest.yml ui/nouveautes.json --target "$GITHUB_SHA" --title "Riftwise ${V#v}" --notes-file notes.md
 
   # Installe la version précédente et vérifie qu'elle passe toute seule à la nouvelle, en gardant les données.
   mise-a-jour:

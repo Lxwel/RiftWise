@@ -8,7 +8,7 @@ import { launchLeague } from './sources/lcu.js';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const UI = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'ui');
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.png': 'image/png', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.txt': 'text/plain; charset=utf-8' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.png': 'image/png', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.txt': 'text/plain; charset=utf-8', '.json': 'application/json; charset=utf-8' };
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
 export const LAN_PORT = Number(process.env.FAILLE_LAN_PORT) || 4861;
@@ -35,7 +35,7 @@ export async function serve(app, { port = 0 } = {}) {
   const same = (a, b) => { const x = Buffer.from(String(a || '')); const y = Buffer.from(b); return y.length > 0 && x.length === y.length && crypto.timingSafeEqual(x, y); };
 
   const handler = (viewer) => async (req, res) => {
-    const send = (code, body, type = 'application/json; charset=utf-8', extra = {}) => { res.writeHead(code, { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', ...extra }); res.end(type.startsWith('application/json') ? JSON.stringify(body) : body); };
+    const send = (code, body, type = 'application/json; charset=utf-8', extra = {}) => { res.writeHead(code, { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', ...extra }); res.end(Buffer.isBuffer(body) || !type.startsWith('application/json') ? body : JSON.stringify(body)); };
     try {
       const host = req.headers.host || '';
       if (viewer ? !isPrivate(req.socket.remoteAddress) || !lanAddresses().some((a) => host === `${a}:${LAN_PORT}`) : !/^(127\.0\.0\.1|localhost):\d+$/.test(host)) return send(403, { error: 'Hôte refusé' });
@@ -54,7 +54,7 @@ export async function serve(app, { port = 0 } = {}) {
         if (viewer && req.method !== 'GET' && !VIEWER_POST.has(p)) return send(403, { error: 'À faire sur le PC principal.' });
         if (p === '/api/stream') {
           res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
-          const push = (s) => res.write(`data: ${JSON.stringify(viewer ? { ...s, viewer: true, settings: { ...s.settings, lockfile: '' } } : { ...s, lan: lanInfo() })}\n\n`);
+          const push = (s) => res.write(`data: ${JSON.stringify(viewer ? { ...s, viewer: true, whatsnew: null, settings: { ...s.settings, lockfile: '' } } : { ...s, lan: lanInfo() })}\n\n`);
           const event = (name) => (d) => res.write(`event: ${name}\ndata: ${JSON.stringify(d ?? null)}\n\n`);
           const onRec = event('recorded'); const onEnd = event('ended'); const onSync = event('synced');
           push(app.state()); app.on('state', push); app.on('recorded', onRec); app.on('ended', onEnd); app.on('synced', onSync);
@@ -74,11 +74,12 @@ export async function serve(app, { port = 0 } = {}) {
         switch (route) {
           case 'GET /api/matches': return send(200, await app.matches());
           case 'GET /api/home': return send(200, await app.home());
-          case 'GET /api/progress': return send(200, app.progress(Number(u.searchParams.get('period')), u.searchParams.get('queue') === 'solo'));
-          case 'GET /api/quiz': return send(200, app.quiz());
-          case 'POST /api/quiz': return send(200, app.quizAnswer(body));
+          case 'GET /api/progress': return send(200, app.progress(Number(u.searchParams.get('period')), u.searchParams.get('queue') === 'solo', Number(u.searchParams.get('champ')) || null));
+          case 'GET /api/quiz': return send(200, app.quiz(u.searchParams.has('at') ? Number(u.searchParams.get('at')) : null));
+          case 'POST /api/quiz': return send(200, body.action === 'start' ? app.quizStart(body) : app.quizAnswer(body));
           case 'GET /api/stats': return send(200, app.stats(Object.fromEntries(u.searchParams)));
           case 'POST /api/update': if (!['check', 'install'].includes(body.action)) return send(400, { error: 'Action inconnue' }); if (body.action === 'install' && app.live) return send(200, { ok: false, error: 'Termine d\'abord ta partie.' }); app.emit('update', body.action); return send(200, { ok: true });
+          case 'POST /api/news': return send(200, app.newsRead());
           case 'POST /api/exercise': return send(200, app.exercise(body));
           case 'POST /api/sync': app.sync(); return send(200, { ok: true });
           case 'POST /api/overlay': {

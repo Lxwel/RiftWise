@@ -196,7 +196,7 @@ export function analyze(M, dd, { level = { key: 'bas', label: 'Fer à Or', from:
   ].filter(Boolean);
 
   // ---------- Rapport du coach ----------
-  const coach = coachReport(M, dd, { windows, targets, axes }, teamDiff);
+  const coach = coachReport(M, dd, { windows, targets, axes, invades }, teamDiff);
   const vMin = (me.vision || 0) / min; const vOpp = opp ? (opp.vision || 0) / min : null;
   const missed = windows.filter((w) => !w.gains.length && w.meAlive);
 

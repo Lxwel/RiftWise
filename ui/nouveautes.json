@@ -1,0 +1,71 @@
+[
+ {
+  "version": "0.9.0",
+  "title": "Un quiz sur la vraie carte, et une interface plus claire.",
+  "intro": "Tes situations de jeu se lisent maintenant sur la carte officielle de la Faille, avec les niveaux, les objectifs et les adversaires repérés.",
+  "highlights": [
+   {
+    "icon": "cap",
+    "title": "Quiz refait",
+    "text": "La carte officielle, les vrais portraits, les niveaux et les objectifs. Ta session reprend là où tu l'as laissée.",
+    "to": "quiz",
+    "img": "090-quiz.webp"
+   },
+   {
+    "icon": "target",
+    "title": "Des questions qui te visent",
+    "text": "Huit sujets et trois niveaux de difficulté. Une question sur deux travaille tes erreurs récurrentes.",
+    "to": "entrainement",
+    "img": "090-sujets.webp"
+   },
+   {
+    "icon": "bars",
+    "title": "Tes réponses expliquées",
+    "text": "Ce qui a pesé, l'erreur classique, les autres choix valables et ce qui s'est vraiment passé.",
+    "to": "quiz",
+    "img": "090-reponse.webp"
+   }
+  ],
+  "new": [
+   "Quiz : carte officielle avec zoom, positions estimées signalées, réponse aux touches A à D",
+   "Quiz : sessions de 10 questions, retour en arrière, historique et bilan",
+   "Quiz : vision, vagues, jungler adverse, invasion et achats s'ajoutent aux sujets",
+   "Page Entraînement dans le menu",
+   "Nouveautés affichées au démarrage après une mise à jour, et avant de l'installer"
+  ],
+  "better": [
+   "Menu, onglets et couleurs refaits sur toutes les pages",
+   "Filtre par champion dans Progression",
+   "La carte de tes morts utilise aussi la vraie carte"
+  ],
+  "fixed": [
+   "Des questions parlaient de jouer seul alors qu'un allié était proche",
+   "Le compte à rebours d'un objectif pouvait différer d'une seconde dans la même question"
+  ]
+ },
+ {
+  "version": "0.8.0",
+  "title": "Fais-tu le travail de ton champion ?",
+  "intro": "",
+  "highlights": [],
+  "new": [
+   "Onglet « Ton rôle » après chaque partie : tank, assassin, tireur et cinq autres rôles",
+   "Tes cibles : es-tu là quand leurs deux menaces tombent ?",
+   "Bilan par type de champion dans Progression"
+  ],
+  "better": [],
+  "fixed": []
+ },
+ {
+  "version": "0.7.1",
+  "title": "Quelle voie aider, et quand tu es fort.",
+  "intro": "",
+  "highlights": [],
+  "new": [
+   "État des trois voies en direct",
+   "Difficulté des ganks et courbes de puissance avant la partie"
+  ],
+  "better": [],
+  "fixed": []
+ }
+]

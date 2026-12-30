@@ -1,4 +1,5 @@
-import { jungleTrends, quizView, styleView } from './coach.js';
+import { jungleTrends, styleView } from './coach.js';
+import { quizCall, quizView } from './quiz.js';
 import { champ, esc, ic, item, kpiCards, lineChart, day, nf, pct, plural, ring, ROLE, rune, top } from '../lib.js';
 
 const tabs = (list, cur, act) => `<div class="tabs" role="tablist">${list.map(([k, l]) => `<button role="tab" data-act="${act}" data-tab="${k}" aria-selected="${cur === k}">${l}</button>`).join('')}</div>`;
@@ -14,10 +15,22 @@ function exercise(x, viewer) {
   return `<div class="card"><header><h2>${esc(x.goal)}</h2><span class="badge ${x.state === 'réussi' ? 'ok' : x.state === 'échoué' ? 'bad' : 'neu'}">${on ? `palier ${x.level}` : x.state === 'échoué' ? 'non atteint' : x.state}</span></header><p>${esc(x.how)}</p><p style="margin-top:8px"><span class="gold">Cible :</span> ${esc(x.targetText)} par partie, dans ${x.need} parties sur ${x.length}.</p><div class="dots">${cells}</div><p class="small soft" style="margin-top:8px">${x.played ? `${plural(x.wins, 'réussite')} sur ${plural(x.played, 'partie')}. ` : 'Compté dès ta prochaine partie de plus de 15 minutes. '}Point de départ : ${nf(x.baseline, 1)}.</p>${on && !viewer ? `<button style="margin-top:10px" data-act="stopEx" data-id="${x.id}">Arrêter cet exercice</button>` : ''}</div>`;
 }
 
+/** Exercices : la même vue sert à l'onglet de Progression et à la page Entraînement. */
+const training = (P, s) => `${P.exercises.length ? `<div class="grid two">${P.exercises.map((x) => exercise(x, s.viewer)).join('')}</div>` : `<div class="card empty"><h2>Aucun exercice en cours</h2><p class="soft">Choisis une priorité et lance son exercice : l'appli suit le résultat partie par partie et adapte la cible.</p>${P.priorities[0]?.plan && !s.viewer ? `<button class="main" style="margin-top:12px" data-act="startEx" data-key="${P.priorities[0].key}">Commencer : ${esc(P.priorities[0].plan.goal.toLowerCase())}</button>` : ''}</div>`}
+      ${P.done.length ? `<div class="card" style="margin-top:14px"><h2>Terminés</h2><table><tbody>${P.done.map((x) => `<tr><td><b>${esc(x.goal)}</b> <span class="soft">palier ${x.level}</span></td><td class="soft">${esc(x.targetText)}</td><td class="r">${x.wins} sur ${x.played}</td><td class="r"><span class="badge ${x.state === 'réussi' ? 'ok' : 'neu'}">${x.state === 'réussi' ? 'réussi' : 'non atteint'}</span></td></tr>`).join('')}</tbody></table></div>` : ''}
+      <p class="small soft" style="margin-top:14px">Un palier réussi rend la cible plus exigeante. Un palier manqué l'assouplit. Deux exercices au maximum, pour rester concentré.</p>`;
+
+export function trainingPage(s, ui) {
+  const P = ui.progress; const head = `${top('Entraînement', 'Un exercice à la fois, mesuré sur tes vraies parties.')}${syncBar(s)}`;
+  if (!P) return `${head}<div class="card"><p class="soft">${ui.progressError ? esc(ui.progressError) : 'Chargement…'}</p></div>`;
+  return `${head}<div class="stack">${quizCall(ui)}${P.games ? `<div>${training(P, s)}</div>` : '<div class="card empty"><h2>Pas encore de parties analysées</h2><p class="soft">Tes exercices sont choisis d\'après tes erreurs. Ouvre le client League pour charger ton historique.</p></div>'}</div>`;
+}
+
 export function progress(s, ui) {
-  const SUB = 'Ce qui revient, ce que tu travailles et ce qui s\'améliore.'; const tools = `${queues(ui.queue)}${periods(ui.period)}`; const P = ui.progress; const tab = ui.ptab || 'vue';
+  const SUB = 'Ce qui revient, ce que tu travailles et ce qui s\'améliore.'; const P = ui.progress; const tools = `<select data-act="pchamp" aria-label="Champion"><option value="">Tous les champions</option>${(P?.champs || ui.pchamps || []).map((c) => `<option value="${c.key}" ${String(ui.pchamp || '') === String(c.key) ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>${queues(ui.queue)}${periods(ui.period)}`; const tab = ui.ptab || 'vue';
   const head = `${top('Progression', SUB, tools)}${syncBar(s)}`;
   if (!P) return `${head}<div class="card"><p class="soft">${ui.progressError ? esc(ui.progressError) : 'Chargement…'}</p></div>`;
+  if (!P.games && ui.pchamp) return `${head}<div class="card empty"><h2>Aucune partie avec ces filtres</h2><p class="soft">Choisis un autre champion ou toutes les files.</p></div>`;
   if (!P.games) return `${head}<div class="card empty"><h2>Pas encore de parties analysées</h2><p class="soft">Ouvre le client League : tes parties de plus de quinze minutes sur la Faille sont analysées automatiquement.</p></div>`;
   const val = (m, v) => (v === null ? '–' : `${nf(v, v % 1 ? 1 : 0)}${m.unit}`); const M = Object.fromEntries(P.metrics.map((m) => [m.key, m])); const idx = M.index;
   const cmp = (m) => { const d = m.now === null || m.prev === null ? null : Math.round((m.now - m.prev) * 10) / 10; const good = d ? (d > 0) === (m.better === 'high') : null; return `<div class="cmp"><span>${m.label}</span><span class="num">${val(m, m.now)}</span><span class="soft">${val(m, m.prev)}</span><span class="${good === null ? 'soft' : good ? 'up' : 'down'}">${d === null ? '' : d === 0 ? 'stable' : `${d > 0 ? '+' : '−'}${nf(Math.abs(d), d % 1 ? 1 : 0)} ${good ? 'mieux' : 'moins bien'}`}</span></div>`; };
@@ -37,9 +50,7 @@ export function progress(s, ui) {
       ${P.solved.length ? `<div class="card"><h2>Corrigé</h2>${P.solved.map((x) => `<p style="margin-top:6px">${ic('check', 'up')} ${esc(x.title)} : de ${pct(x.from, 0)} à ${pct(x.to, 0)} des parties.</p>`).join('')}</div>` : ''}</div></div>`,
     erreurs: () => `<div class="card scroll"><table><thead><tr><th>Erreur</th><th>Type</th><th class="r">Parties</th><th class="r">Or par partie</th><th class="r">Confiance</th><th class="r">Évolution</th></tr></thead><tbody>${P.habits.map((h) => `<tr><td><b>${esc(h.title)}</b><br><span class="small soft">${esc(h.share ? h.share.text : `Dernière fois : ${h.evidence}`)}</span></td><td class="soft">${esc(h.cat)}</td><td class="r num">${h.games} / ${h.of}</td><td class="r num gold">${nf(Math.round(h.perGame / 10) * 10)}</td><td class="r">${h.confidence}</td><td class="r">${trend(h)}</td></tr>`).join('')}</tbody></table><p class="small soft" style="margin-top:10px">Classement selon la fréquence, la gravité et la confiance. L'évolution compare aux ${P.period} parties précédentes et demande au moins cinq parties de chaque côté. L'or est une estimation.</p></div>`,
     jungle: () => jungleTrends(P), style: () => styleView(P, s), quiz: () => quizView(ui),
-    entrainement: () => `${P.exercises.length ? `<div class="grid two">${P.exercises.map((x) => exercise(x, s.viewer)).join('')}</div>` : `<div class="card empty"><h2>Aucun exercice en cours</h2><p class="soft">Choisis une priorité et lance son exercice : l'appli suit le résultat partie par partie et adapte la cible.</p>${P.priorities[0]?.plan && !s.viewer ? `<button class="main" style="margin-top:12px" data-act="startEx" data-key="${P.priorities[0].key}">Commencer : ${esc(P.priorities[0].plan.goal.toLowerCase())}</button>` : ''}</div>`}
-      ${P.done.length ? `<div class="card" style="margin-top:14px"><h2>Terminés</h2><table><tbody>${P.done.map((x) => `<tr><td><b>${esc(x.goal)}</b> <span class="soft">palier ${x.level}</span></td><td class="soft">${esc(x.targetText)}</td><td class="r">${x.wins} sur ${x.played}</td><td class="r"><span class="badge ${x.state === 'réussi' ? 'ok' : 'neu'}">${x.state === 'réussi' ? 'réussi' : 'non atteint'}</span></td></tr>`).join('')}</tbody></table></div>` : ''}
-      <p class="small soft" style="margin-top:14px">Un palier réussi rend la cible plus exigeante. Un palier manqué l'assouplit. Deux exercices au maximum, pour rester concentré.</p>`,
+    entrainement: () => training(P, s),
   }[tab]();
   return `${head}${tabs([['vue', 'Vue d\'ensemble'], ['erreurs', 'Mauvaises habitudes'], ...(P.jungle?.games ? [['jungle', 'Jungle']] : []), ['style', 'Rôle et style'], ['quiz', 'Quiz'], ['entrainement', `Entraînement${P.exercises.length ? ` (${P.exercises.length})` : ''}`]], tab, 'ptab')}${P.games < P.period ? `<p class="small soft" style="margin:-4px 0 12px">${plural(P.games, 'partie disponible', 'parties disponibles')} sur les ${P.period} demandées.</p>` : ''}${body}`;
 }
@@ -104,5 +115,5 @@ export function settings(s) {
     <div><p>Saut éclair adverse : haut, jungle, milieu, bas, support</p><div class="keys">${k.flash.map((x, i) => `<input name="flash${i}" value="${esc(x)}" aria-label="Saut éclair ${i + 1}">`).join('')}</div></div><div><p>Autre sort adverse</p><div class="keys">${k.other.map((x, i) => `<input name="other${i}" value="${esc(x)}" aria-label="Autre sort ${i + 1}">`).join('')}</div></div><p class="small soft">Les raccourcis de sorts fonctionnent en mode Entraînement et en partie personnalisée. Laisse un champ vide pour le désactiver.</p></fieldset>
     <div class="wide row"><button class="main" type="submit">Enregistrer les réglages</button></div></form>
     <div class="card row" id="maj" style="margin-top:16px;max-width:1000px">${updateLine(s)}</div>
-    <p class="small soft" style="margin-top:26px">Riftwise est un projet personnel. Il n'est ni approuvé ni soutenu par Riot Games.</p>`;
+    <p class="small soft" style="margin-top:26px">Riftwise est un projet personnel. Il n'est ni approuvé ni soutenu par Riot Games. Carte, portraits et icônes d'objets : Data Dragon, propriété de Riot Games. Icônes de l'interface : Lucide.</p>`;
 }

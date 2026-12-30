@@ -10,6 +10,7 @@ export const DEFAULTS = {
   riotKey: '',
   lockfile: '',
   crawlTier: 'EMERALD',
+  newsSeen: '', // dernière version dont les nouveautés ont été lues
   prenom: '', // affiché sur l'accueil à la place du pseudo
   focus: { enabled: false, key: 'overextend' }, // rappels en jeu sur un axe de travail
   lan: false, // affichage sur un autre appareil du réseau local
@@ -57,6 +58,7 @@ export class Settings {
     if (str(patch.riotKey) !== undefined) v.riotKey = str(patch.riotKey);
     if (str(patch.lockfile, 500) !== undefined) v.lockfile = str(patch.lockfile, 500);
     if (str(patch.prenom, 30) !== undefined) v.prenom = str(patch.prenom, 30);
+    if (/^\d+\.\d+\.\d+$/.test(patch.newsSeen)) v.newsSeen = patch.newsSeen;
     if (patch.coach) for (const k of ['warnings', 'why', 'personal']) if (typeof patch.coach[k] === 'boolean') v.coach[k] = patch.coach[k];
     if (LEVELS.includes(patch.coach?.level)) v.coach.level = patch.coach.level;
     if (patch.focus) {

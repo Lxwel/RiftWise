@@ -1,11 +1,15 @@
 import { champ, esc, ic, mmss, nf, pct, plural, day, ROLE } from '../lib.js';
 
-/** Mini-carte : bases, voies et rivière. `inner` reçoit la fonction de projection. */
-export function rift(S, inner, label) {
-  const P = (v) => (v / 14900) * S;
-  return `<svg class="map" viewBox="0 0 ${S} ${S}" role="img" aria-label="${esc(label)}"><rect width="${S}" height="${S}" fill="var(--berge)"/><path d="M0 ${S * 0.09}Q${S * 0.35} ${S * 0.3} ${S / 2} ${S / 2}T${S} ${S * 0.91}" fill="none" stroke="#17405a" stroke-width="22"/><path d="M${S * 0.07} ${S * 0.93}V${S * 0.07}H${S * 0.93}M${S * 0.07} ${S * 0.93}H${S * 0.93}V${S * 0.07}M${S * 0.07} ${S * 0.93}L${S * 0.93} ${S * 0.07}" fill="none" stroke="var(--rive)" stroke-width="7"/><circle cx="${S * 0.07}" cy="${S * 0.93}" r="16" fill="var(--nous)" fill-opacity=".5"/><circle cx="${S * 0.93}" cy="${S * 0.07}" r="16" fill="var(--eux)" fill-opacity=".5"/>${inner((x) => P(x), (y) => S - P(y))}</svg>`;
+/** Limites de la carte dans les coordonnées de Riot, qui correspondent aux bords de l'image. */
+const EDGE = { x0: -120, x1: 14870, y0: -120, y1: 14980 };
+/** Vraie carte de la Faille : l'image officielle de Data Dragon. `inner` reçoit la projection. `focus` : zoom sur un point, `w` = part de la carte visible. */
+export function rift(S, inner, label, focus = null) {
+  const X = (x) => ((x - EDGE.x0) / (EDGE.x1 - EDGE.x0)) * S; const Y = (y) => S - ((y - EDGE.y0) / (EDGE.y1 - EDGE.y0)) * S;
+  const w = focus ? S * focus.w : S; const box = (v) => Math.max(0, Math.min(S - w, v - w / 2));
+  return `<svg class="map rift" viewBox="${focus ? box(X(focus.x)).toFixed(1) : 0} ${focus ? box(Y(focus.y)).toFixed(1) : 0} ${w} ${w}" role="img" aria-label="${esc(label)}"><rect width="${S}" height="${S}" fill="#0b1c22"/><image class="sol" href="/dd/map/map11.png" width="${S}" height="${S}"/>${inner(X, Y)}</svg>`;
 }
-const face = (x, y, c, color, r = 13) => (c?.id ? `<g><title>${esc(c.name)}</title><circle cx="${x}" cy="${y}" r="${r + 2}" fill="${color}"/><svg x="${x - r}" y="${y - r}" width="${r * 2}" height="${r * 2}" viewBox="0 0 10 10"><image href="/dd/champion/${esc(c.id)}.png" width="10" height="10"/></svg></g>` : '');
+/** Portrait officiel dans un anneau. `loose` : anneau en pointillé, position estimée. */
+export const face = (x, y, c, color, r = 13, loose = false, k = 1) => (c?.id ? `<g><title>${esc(c.name)}</title><circle cx="${x}" cy="${y}" r="${r + 1.6 * k}" fill="#04090e"/><svg x="${x - r}" y="${y - r}" width="${r * 2}" height="${r * 2}" viewBox="0 0 10 10"><image href="/dd/champion/${esc(c.id)}.png" x="-.6" y="-.6" width="11.2" height="11.2" clip-path="circle(5px at 5px 5px)"/></svg><circle cx="${x}" cy="${y}" r="${r + 0.9 * k}" fill="none" stroke="${color}" stroke-width="${2 * k}" ${loose ? `stroke-dasharray="${3.4 * k} ${2 * k}"` : ''}/></g>` : '');
 
 // ---------- Jungle, sur une partie ----------
 const KIND = [['farm', 'Camps', 'var(--gagne)'], ['action', 'Kills et objectifs', 'var(--or)'], ['base', 'Retour à la base', '#5f7387'], ['dead', 'Mort', '#8a4a48'], ['empty', 'Rien gagné', 'var(--eux)']];
@@ -72,19 +76,3 @@ function traitsView(P, s) {
 }
 
 // ---------- Quiz ----------
-export function quizView(ui) {
-  const Z = ui.quiz; if (ui.quizError) return `<div class="card"><p class="err">${esc(ui.quizError)}</p><button data-act="quizNext">Réessayer</button></div>`; if (!Z) return '<div class="card"><p class="soft">Chargement…</p></div>';
-  const r = ui.quizResult; const q = r || Z.question; const st = r?.stats || Z.stats;
-  const score = `<div class="card"><h2>Ton score</h2>${st.n ? `<div class="row" style="align-items:baseline;margin:8px 0"><span class="num" style="font-size:34px;line-height:1">${pct(st.score, 0)}</span><span class="soft">sur ${plural(st.n, 'question')}</span></div>${st.real === null ? '' : `<p class="small soft">Dans les mêmes situations, en partie : ${pct(st.real, 0)}.</p>`}<table style="margin-top:8px"><tbody>${st.by.map((b) => `<tr><td>${esc(b.label)}</td><td class="r num">${pct(b.score, 0)}</td><td class="r soft">${b.n}</td></tr>`).join('')}</tbody></table>` : '<p class="soft" style="margin-top:8px">Réponds à ta première question.</p>'}</div>`;
-  if (!q) return `<div class="grid side"><div class="card empty"><h2>${Z.total ? 'Tu as tout fait' : 'Pas encore de situation'}</h2><p class="soft">${Z.total ? 'Joue une partie pour avoir de nouvelles questions. Tes erreurs reviennent au bout de deux jours.' : 'Les questions viennent de tes propres parties. Il en faut au moins une avec sa chronologie complète.'}</p></div>${score}</div>`;
-  const a = r?.answer; const L = 'ABCD'; const m = q.map; const S = 340;
-  const map = rift(S, (X, Y) => `${m.pits.map((p) => `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="17" fill="none" stroke="var(--or)" stroke-width="2.500" stroke-dasharray="5 4"/>`).join('')}${m.allies.map((p) => face(X(p.x), Y(p.y), p.champ, 'var(--nous)', 11)).join('')}${a ? a.foes.map((p) => face(X(p.x), Y(p.y), p.champ, 'var(--eux)', 11)).join('') : ''}${face(X(m.me.x), Y(m.me.y), m.me.champ, 'var(--or)', 14)}`, 'Positions au moment de la question');
-  const opt = (o, i) => { const good = a?.best.includes(o.id); const half = a?.ok.includes(o.id); const chosen = r?.choice === o.id; const real = a?.did === o.id;
-    return a ? `<div class="qopt ${good ? 'good' : half ? 'half' : chosen ? 'wrong' : ''}"><span class="l">${L[i]}</span><div><b>${esc(o.label)}</b>${chosen ? ' <span class="badge neu">ta réponse</span>' : ''}${real ? ' <span class="badge neu">en partie</span>' : ''}<p class="small">${esc(a.effects[o.id])}</p></div><span>${good ? ic('check', 'up') : half ? '<span class="soft small">acceptable</span>' : ''}</span></div>` : `<button class="qopt" data-act="quizAnswer" data-id="${esc(q.id)}" data-game="${esc(q.game)}" data-choice="${o.id}"><span class="l">${L[i]}</span><b>${esc(o.label)}</b></button>`; };
-  const verdict = r && (r.result === 1 ? 'Bonne décision.' : r.result ? 'Acceptable, mais il y avait mieux.' : 'Pas la meilleure décision.');
-  const versus = r && (a.did === null ? '' : r.didScore === r.result ? (r.result === 1 ? 'Tu avais déjà bien joué ce moment.' : 'Tu avais fait la même erreur en partie.') : r.result > r.didScore ? 'Tu fais mieux qu\'en partie.' : 'En partie, tu avais mieux choisi.');
-  return `<div class="grid side"><div class="card quiz"><header><div class="row">${champ(q.champ, '')}<div><h2>${mmss(q.t)}. Que fais-tu ?</h2><p class="soft small">${esc(q.champ.name)}, ${ROLE[q.role] || ''}, partie du ${day(q.date)}</p></div></div>${r ? '' : `<span class="soft small">${plural(Z.left, 'question')} à faire</span>`}</header>
-      <div class="qgrid"><div>${map}<p class="small soft" style="margin-top:6px">En or, toi. En bleu, tes alliés.${a ? ' En rouge, les adversaires.' : ' Les adversaires sont cachés.'} Positions approximatives.</p></div><div><ul class="facts2">${q.facts.map((f) => `<li>${esc(f.charAt(0).toUpperCase() + f.slice(1))}</li>`).join('')}</ul></div></div>
-      ${r ? `<p class="verdict ${r.result === 1 ? 'up' : r.result ? 'gold' : 'down'}"><b>${verdict}</b></p>` : ''}<div class="qopts">${q.options.map(opt).join('')}</div>
-      ${r ? `<div class="after"><p><b>Pourquoi.</b> ${esc(a.why)}</p><p><b>Ce que tu avais fait.</b> ${esc(a.didText)} ${versus}</p><p><b>La suite réelle.</b> ${esc(a.next)}</p><p class="small soft">Les conséquences sous chaque choix sont des lectures possibles. Seule la suite réelle est certaine.</p><div class="row" style="margin-top:12px"><button class="main" data-act="quizNext">Question suivante</button><button data-act="open" data-id="${esc(q.game)}">Voir cette partie</button></div></div>` : ''}</div>${score}</div>`;
-}
