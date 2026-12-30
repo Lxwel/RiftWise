@@ -36,7 +36,34 @@ export function jungleTrends(P) {
 }
 
 // ---------- Style de jeu ----------
-export function styleView(P, s) {
+const MARK = { ok: ['check', 'up', 'Bien fait'], mid: ['minus', 'gold', 'Moyen'], ko: ['cross', 'down', 'À corriger'] };
+const mark = (v) => { const [i, c, t] = MARK[v] || ['minus', 'soft', 'Non jugé']; return `<span class="jobv ${c}">${v === 'mid' || !MARK[v] ? '<i aria-hidden="true"></i>' : ic(i)}${t}</span>`; };
+
+/** Onglet « Ton rôle » d'une partie. */
+export function roleView(a) {
+  const r = a.coach.role; const dmg = r.targets.some((t) => t.dealt !== null);
+  return `<section class="card"><header><h2>${esc(r.label)}${r.verdict ? ` : ${esc(r.verdict.toLowerCase())}` : ''}</h2>${r.verdict ? `<span class="badge ${r.score >= 0.7 ? 'ok' : r.score < 0.4 ? 'bad' : 'neu'}">${plural(r.judged, 'critère jugé', 'critères jugés')}</span>` : ''}</header>
+    <p class="soft">${esc(r.what)}${r.note ? ` ${esc(r.note)}` : ''}</p>${r.verdict ? '' : '<p style="margin-top:8px">Pas assez de critères mesurables sur cette partie pour donner un avis.</p>'}
+    <div class="jobs">${r.checks.map((x) => `<div><b>${esc(x.label)}</b><p>${esc(x.text)}${x.note ? ` <span class="soft">${esc(x.note)}</span>` : ''}</p>${mark(x.verdict)}</div>`).join('')}</div>
+    ${r.fix ? `<p class="jobfix"><b>À travailler : ${esc(r.fix.label.toLowerCase())}.</b> ${esc(r.fix.text)}</p>` : ''}</section>
+    <section class="card"><h2>Tes cibles</h2><p class="soft">Leurs deux menaces sont en tête, d'après leurs dégâts, leur or et leur résistance sur toute la partie. Morts comptées après 14:00 et dans les combats groupés.</p>
+    <div class="scroll" style="margin-top:10px"><table><thead><tr><th>Adversaire</th><th class="r">${r.targets[0]?.estimated ? 'Part des éliminations' : 'Part de leurs dégâts'}</th><th class="r">Ses morts</th><th class="r">Avec toi</th>${dmg ? '<th class="r">Part de tes dégâts</th>' : ''}</tr></thead><tbody>${r.targets.map((t) => `<tr><td><div class="row" style="flex-wrap:nowrap">${champ(t.champ, 's eux')}<span>${esc(t.champ.name)}${t.top ? ' <span class="badge neu">menace</span>' : t.tank ? ' <span class="small soft">très résistant</span>' : ''}</span></div></td><td class="r num">${pct(t.share, 0)}</td><td class="r num">${t.died}</td><td class="r num">${t.with}</td>${dmg ? `<td class="r num">${t.dealt === null ? '–' : pct(t.dealt, 0)}</td>` : ''}</tr>`).join('')}</tbody></table></div>
+    ${r.missed.length ? `<p style="margin-top:12px"><b>À revoir en replay :</b> ${r.missed.slice(0, 5).map((f) => `<span class="num">${mmss(f.t)}</span> (${f.us} à ${f.them})`).join(', ')}. Tu aides à tuer quelqu'un, mais leurs menaces présentes survivent et le combat n'est pas gagné.</p>` : ''}
+    <p class="small soft" style="margin-top:10px">${dmg ? '« Part de tes dégâts » ne compte que les dégâts subis juste avant une mort : ceux qui ont survécu n\'apparaissent dans aucune API.' : 'Avec une clé Riot valide au moment de l\'analyse, l\'appli ajoute la part de tes dégâts reçue par chaque ennemi tué.'} Ce que tu visais sans le tuer reste à voir en replay.</p></section>`;
+}
+
+/** Bilan par rôle dans Progression. */
+function rolesCard(P) {
+  if (!P.roles?.length) return '';
+  const n = (v, w) => (v ? `${v} ${w}` : '');
+  return `<div class="card" style="margin-bottom:14px"><h2>Fais-tu le travail de ton champion ?</h2><p class="soft">Un bilan par type de champion joué, sur tes 50 dernières parties analysées au plus.</p>${P.roles.map((r) => `<div class="jobrow"><div class="row"><h3>${esc(r.label)}</h3>${r.champs.map((c) => champ(c, 's')).join('')}<span class="small soft">${plural(r.games, 'partie')}</span></div>${r.games < r.need ? `<p class="small soft">Encore ${plural(r.need - r.games, 'partie')} pour un bilan fiable.</p>` : `
+    <div class="jobbars">${r.checks.map((x) => `<div><span>${esc(x.label)}</span><i role="img" aria-label="${x.ok} bien, ${x.mid} moyen, ${x.ko} à corriger"><u class="g" style="flex:${x.ok}"></u><u class="m" style="flex:${x.mid}"></u><u class="b" style="flex:${x.ko}"></u></i><span class="small soft">${[n(x.ok, 'bien'), n(x.mid, 'moyen'), n(x.ko, 'à corriger')].filter(Boolean).join(', ')}</span></div>`).join('')}</div>
+    ${r.aim ? `<p class="small" style="margin-top:8px">Tu participes à ${pct(r.aim.hit / r.aim.hitDied, 0)} des morts de leurs deux menaces et à ${pct(r.aim.rest / r.aim.restDied, 0)} des morts des autres, sur ${r.aim.hitDied + r.aim.restDied} morts.${r.aim.verdict === 'ko' ? ' <b>Tu passes trop souvent à côté des cibles qui comptent.</b>' : r.aim.verdict === 'ok' ? ' Tu ne négliges pas les cibles qui comptent.' : ''}</p>` : ''}
+    ${r.weak ? `<p class="jobfix"><b>Ce qui revient : ${esc(r.weak.label.toLowerCase())}</b>, à corriger dans ${r.weak.ko} parties sur ${r.weak.of}. ${esc(r.weak.text)}</p>` : ''}`}</div>`).join('')}</div>`;
+}
+
+export function styleView(P, s) { return rolesCard(P) + traitsView(P, s); }
+function traitsView(P, s) {
   const y = P.style; if (!y?.traits.length) return `<div class="card empty"><h2>Ton style se dessine</h2><p class="soft">Il faut ${y?.need || 10} parties analysées face à un adversaire direct. Tu en as ${y?.games || 0}.</p></div>`;
   const on = s.settings.coach?.personal;
   return `<div class="card"><h2>${esc(y.title)}</h2><p class="soft">D'après ${plural(y.games, 'partie')}. Chaque trait te compare à tes adversaires directs dans ces mêmes parties, au même poste.</p>

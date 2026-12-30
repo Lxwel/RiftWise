@@ -41,7 +41,7 @@ export function progress(s, ui) {
       ${P.done.length ? `<div class="card" style="margin-top:14px"><h2>Terminés</h2><table><tbody>${P.done.map((x) => `<tr><td><b>${esc(x.goal)}</b> <span class="soft">palier ${x.level}</span></td><td class="soft">${esc(x.targetText)}</td><td class="r">${x.wins} sur ${x.played}</td><td class="r"><span class="badge ${x.state === 'réussi' ? 'ok' : 'neu'}">${x.state === 'réussi' ? 'réussi' : 'non atteint'}</span></td></tr>`).join('')}</tbody></table></div>` : ''}
       <p class="small soft" style="margin-top:14px">Un palier réussi rend la cible plus exigeante. Un palier manqué l'assouplit. Deux exercices au maximum, pour rester concentré.</p>`,
   }[tab]();
-  return `${head}${tabs([['vue', 'Vue d\'ensemble'], ['erreurs', 'Mauvaises habitudes'], ...(P.jungle?.games ? [['jungle', 'Jungle']] : []), ['style', 'Ton style'], ['quiz', 'Quiz'], ['entrainement', `Entraînement${P.exercises.length ? ` (${P.exercises.length})` : ''}`]], tab, 'ptab')}${P.games < P.period ? `<p class="small soft" style="margin:-4px 0 12px">${plural(P.games, 'partie disponible', 'parties disponibles')} sur les ${P.period} demandées.</p>` : ''}${body}`;
+  return `${head}${tabs([['vue', 'Vue d\'ensemble'], ['erreurs', 'Mauvaises habitudes'], ...(P.jungle?.games ? [['jungle', 'Jungle']] : []), ['style', 'Rôle et style'], ['quiz', 'Quiz'], ['entrainement', `Entraînement${P.exercises.length ? ` (${P.exercises.length})` : ''}`]], tab, 'ptab')}${P.games < P.period ? `<p class="small soft" style="margin:-4px 0 12px">${plural(P.games, 'partie disponible', 'parties disponibles')} sur les ${P.period} demandées.</p>` : ''}${body}`;
 }
 
 function mainsCard(s) {

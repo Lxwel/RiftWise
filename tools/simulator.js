@@ -47,7 +47,9 @@ export function createSimulator({ speed = 6, mode = 'PRACTICETOOL', startAt = 20
     const g = p.match(/^\/lol-match-history\/v1\/(games|game-timelines)\/(\d+)$/);
     if (g) { const m = past.find((x) => x.id === Number(g[2])); return m && (g[1] === 'games' ? toLcuGame(m.G, m.id, m.date) : toLcuTimeline(m.G, process.env.FAILLE_SIM_RICH !== '0')); }
     const v5 = p.match(/^\/lol\/match\/v5\/matches\/[A-Z0-9]+_(\d+)\/timeline$/);
-    if (v5) { const m = past.find((x) => x.id === Number(v5[1])); if (m) return { info: toLcuTimeline(m.G) }; }
+    if (v5) { const m = past.find((x) => x.id === Number(v5[1])); if (m) return { info: toLcuTimeline(m.G, true, true) }; }
+    const v5m = p.match(/^\/lol\/match\/v5\/matches\/[A-Z0-9]+_(\d+)$/); const own = v5m && past.find((x) => x.id === Number(v5m[1]));
+    if (own) return { info: { participants: own.G.at(own.G.duration).map((x) => ({ participantId: x.p.id, totalHealsOnTeammates: x.p.kind === 's' ? Math.round(x.gold * 0.8) : 0, totalDamageShieldedOnTeammates: x.p.kind === 's' ? Math.round(x.gold * 0.5) : 0 })) } };
     // API publique
     // Mains fictifs : le joueur « main-<champion>-<n> » joue presque toujours ce champion.
     const pool = Object.values(POOL).flat(); const roleOf = (k) => Object.keys(POOL).find((r) => POOL[r].some((c) => c[1] === k));

@@ -26,6 +26,7 @@ export const EXERCISES = {
   blind: { theme: 'Vision', goal: 'Éclairer avant de traverser', how: 'Avant de passer la rivière, pose une balise ou suis un allié. Sans l\'un des deux, tu restes de ton côté.', unit: 'mort sans balise', ...less('blind') },
   wave: { theme: 'Rappels', goal: 'Ne plus rentrer sur une vague perdue', how: 'Pousse la vague jusqu\'à leur tour avant chaque retour. Si tu ne peux pas, attends la suivante sous ta tour.', unit: 'retour qui perd une vague', ...less('wave') },
   lateobj: { theme: 'Objectifs', goal: 'Être là pour les objectifs de fin de partie', how: 'Après 20:00, lâche ta voie 60 secondes avant chaque Dragon et Baron, et rejoins l\'allié le plus proche.', unit: 'objectif manqué après 20 min', ...less('lateobj') },
+  target: { theme: 'Combats', goal: 'Atteindre leurs menaces', how: 'Avant chaque combat, dis à voix haute le nom de leur plus grosse menace. Tes sorts principaux sont pour elle, sauf si l\'atteindre te tue.', unit: 'combat sans atteindre une menace', ...less('target') },
   defence: { theme: 'Achats', goal: 'Adapter un objet sur trois', how: 'Au troisième objet, ouvre le tableau des scores : qui te tue, et avec quel type de dégâts ? Achète en conséquence.', unit: 'partie avec des résistances inadaptées', ...less('defence') },
 };
 export const LENGTH = 5; export const NEED = 4; // 4 réussites sur 5 parties

@@ -7,12 +7,13 @@ import { analyzeEconomy } from './economy.js';
 import { analyzeJungle, jungleMetrics } from './jungle.js';
 import { styleMetrics } from './style.js';
 import { buildQuiz } from './quiz.js';
+import { analyzeRole } from './role.js';
 import { ERRORS, confLabel } from './taxonomy.js';
 import { EXERCISES } from './training.js';
 import { round1, signed, sum } from '../util.js';
 
 /** À augmenter quand une règle change : les parties déjà analysées sont alors recalculées. */
-export const ENGINE = 8;
+export const ENGINE = 9;
 const fr = (v) => String(round1(v)).replace('.', ',');
 const n = (v, one, many = `${one}s`) => `${v} ${v > 1 ? many : one}`;
 
@@ -50,6 +51,8 @@ export function coachReport(M, dd, A, teamDiff) {
   if (ovis && vis < ovis * 0.75) add('vision', null, (ovis - vis) * min * 45, 0.6, `${fr(vis)} par minute, contre ${fr(ovis)} pour ${opp.champ.name}.`);
   if (economy?.late > 120) add('slowitem', null, economy.late * 2.5, 0.7, `${economy.first.name} terminé ${fr(economy.late / 60)} min après le premier objet de ${opp.champ.name}.`);
   if (economy?.bad && min > 20) add('defence', null, 500, 0.5, economy.bad);
+  const role = analyzeRole(c, fights, A.targets, dd); const aimed = role && !role.freeAim && role.job !== 'protect';
+  if (aimed && role.missed.length >= 2 && role.checks.some((x) => x.key === 'targets' && x.verdict === 'ko')) add('target', role.missed, role.missed.length * 350, 0.5, `${role.missed.length} combats non gagnés où tu as aidé à tuer quelqu'un, mais aucune de leurs deux menaces.`);
   found.sort((a, b) => b.cost * (0.4 + b.conf) - a.cost * (0.4 + a.conf));
 
   // ---------- Indice de décision : seulement des situations jugeables, indépendant du KDA et du résultat ----------
@@ -64,7 +67,7 @@ export function coachReport(M, dd, A, teamDiff) {
 
   const jungle = analyzeJungle(c, objectives);
   const metrics = {
-    ...jungleMetrics(jungle), ...styleMetrics(c, fights, A.axes, M.goldIsEstimate), blind: blind?.length ?? null, wave: wave?.length ?? null, lateobj: lateobj?.length ?? null,
+    ...jungleMetrics(jungle), ...styleMetrics(c, fights, A.axes, M.goldIsEstimate), blind: blind?.length ?? null, wave: wave?.length ?? null, lateobj: lateobj?.length ?? null, target: aimed ? role.missed.length : null,
     cs: round1(cs), vision: round1(vis), kp: A.axes.find((x) => x.key === 'kp')?.me ?? null, deaths: me.d, avoidable: deaths.filter((d) => d.avoidable).length, prep: objectives.prep === null ? null : Math.round(objectives.prep * 100), index, judged: judged.length, good,
     gold10: d10, firstItem: economy?.first ? round1(economy.first.t / 60) : null, windows: mw.length, gold: c.has.wallet ? rich.length : null, recall: c.has.buys ? re.length : null, absent: c.has.positions ? ab.length : null, give: gi.length,
     overextend: c.has.positions ? cat('overextend').length : null, ambush: c.has.positions ? cat('ambush').length : null, badfight: cat('badfight').length, position: c.has.positions ? cat('position').length : null, beforeObj: bo.length, defence: economy?.fits.length ? (economy.bad ? 1 : 0) : null,
@@ -73,7 +76,8 @@ export function coachReport(M, dd, A, teamDiff) {
     { label: 'Kills, objectifs et tours', ok: true, note: 'heure exacte' }, { label: 'Positions', ok: c.has.positions, note: c.has.positions ? 'une par minute, affinées par les kills' : 'absentes de cette source' },
     { label: 'Achats et retours à la base', ok: c.has.buys, note: c.has.buys ? 'heure de chaque achat' : 'absents de cette source' }, { label: 'Balises posées', ok: c.has.wards, note: c.has.wards ? 'nombre et heure, sans leur position' : 'absentes de cette source' },
     { label: 'Or', ok: !M.goldIsEstimate, note: M.goldIsEstimate ? 'estimé par la valeur des objets' : M.wallet ? 'relevé toutes les 10 secondes' : 'relevé chaque minute' },
+    { label: 'Qui a frappé qui', ok: Boolean(role?.detail), note: role?.detail ? 'dégâts reçus par chaque ennemi avant sa mort' : 'demande ta clé Riot' },
     { label: 'Vagues, échanges de coups, sorts utilisés, champ de vision', ok: false, note: 'fournis par aucune API : à revoir en replay' },
   ];
-  return { engine: ENGINE, deaths, objectives: objectives.list, fights, lane, economy, jungle, quiz: buildQuiz(c, { deaths, objectives: objectives.list, fights, windows: A.windows, teamDiff }), findings: found.slice(0, 5), minor: found.slice(5), index, judged, metrics, sources };
+  return { engine: ENGINE, deaths, objectives: objectives.list, fights, lane, economy, jungle, role, quiz: buildQuiz(c, { deaths, objectives: objectives.list, fights, windows: A.windows, teamDiff }), findings: found.slice(0, 5), minor: found.slice(5), index, judged, metrics, sources };
 }

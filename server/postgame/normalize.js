@@ -4,6 +4,8 @@ import { sum } from '../util.js';
  * Modèle commun d'une partie terminée, quelle que soit la source.
  * Temps en secondes. Équipes : 100 (bleu) et 200 (rouge).
  */
+/** Dégâts reçus avant une mort, par joueur (les tours et sbires portent le numéro 0). */
+const received = (l) => { const out = {}; for (const d of l) if (d.participantId) out[d.participantId] = (out[d.participantId] || 0) + (d.physicalDamage || 0) + (d.magicDamage || 0) + (d.trueDamage || 0); return out; };
 const DRAGON = { FIRE_DRAGON: 'Fire', EARTH_DRAGON: 'Earth', WATER_DRAGON: 'Water', AIR_DRAGON: 'Air', HEXTECH_DRAGON: 'Hextech', CHEMTECH_DRAGON: 'Chemtech', ELDER_DRAGON: 'Elder' };
 const LANE = { TOP_LANE: 'top', MID_LANE: 'middle', BOT_LANE: 'bottom' };
 export const QUEUES = { 0: 'Personnalisée', 400: 'Normale', 420: 'Classée solo', 430: 'Normale', 440: 'Classée flex', 450: 'ARAM', 480: 'Swiftplay', 490: 'Partie rapide', 700: 'Clash', 1700: 'Arena' };
@@ -35,13 +37,14 @@ export function inferRoles(parts, frames) {
   }
 }
 
-export function fromLcu(game, timeline, me, dd, rec = null) {
+/** `extra` : soins et boucliers donnés aux alliés, que seul Match-V5 fournit. */
+export function fromLcu(game, timeline, me, dd, rec = null, extra = null) {
   const parts = game.participants.map((p) => {
     const s = p.stats;
     return {
       id: p.participantId, team: p.teamId, champ: dd.champRef(p.championId) || { key: p.championId, id: null, name: '?' }, win: Boolean(s.win), role: null,
       k: s.kills, d: s.deaths, a: s.assists, cs: s.totalMinionsKilled + s.neutralMinionsKilled, gold: s.goldEarned, level: s.champLevel,
-      dmg: s.totalDamageDealtToChampions, phys: s.physicalDamageDealtToChampions, magic: s.magicDamageDealtToChampions, taken: s.totalDamageTaken,
+      dmg: s.totalDamageDealtToChampions, phys: s.physicalDamageDealtToChampions, magic: s.magicDamageDealtToChampions, taken: s.totalDamageTaken, mitigated: s.damageSelfMitigated, cc: s.timeCCingOthers, ...extra?.[p.participantId],
       enemyJungle: s.neutralMinionsKilledEnemyJungle ?? s.totalEnemyJungleMinionsKilled ?? 0,
       vision: s.visionScore, wards: s.wardsPlaced, wardsKilled: s.wardsKilled, control: s.visionWardsBoughtInGame,
       items: [0, 1, 2, 3, 4, 5].map((i) => s[`item${i}`]).filter(Boolean), spells: [p.spell1Id, p.spell2Id].map((x) => dd.summoner(x)?.key), keystone: s.perk0,
@@ -56,7 +59,7 @@ export function fromLcu(game, timeline, me, dd, rec = null) {
   const events = [];
   for (const e of (timeline?.frames || []).flatMap((f) => f.events || [])) {
     const b = { t: e.timestamp / 1000, killer: e.killerId || null, assists: e.assistingParticipantIds || [], x: e.position?.x, y: e.position?.y };
-    if (e.type === 'CHAMPION_KILL') events.push({ ...b, type: 'kill', victim: e.victimId, team: teamOf(e.victimId) === 100 ? 200 : 100 });
+    if (e.type === 'CHAMPION_KILL') events.push({ ...b, type: 'kill', victim: e.victimId, ...(e.victimDamageReceived?.length && { by: received(e.victimDamageReceived) }), team: teamOf(e.victimId) === 100 ? 200 : 100 });
     else if (e.type === 'ELITE_MONSTER_KILL') {
       const type = { DRAGON: 'dragon', BARON_NASHOR: 'baron', RIFTHERALD: 'herald', HORDE: 'grub' }[e.monsterType];
       if (type) events.push({ ...b, type, team: teamOf(e.killerId) || e.killerTeamId || null, sub: DRAGON[e.monsterSubType] });

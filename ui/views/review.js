@@ -1,4 +1,4 @@
-import { jungle, rift } from './coach.js';
+import { jungle, rift, roleView } from './coach.js';
 import { champ, day, item, esc, ic, kg, mmss, nf, sg, pct, plural, outcome, top } from '../lib.js';
 
 export function list(ui) {
@@ -47,6 +47,7 @@ const findings = (l) => `<div class="prio">${l.map((i, n) => `<article><span cla
 function summary(a) {
   const c = a.coach; const good = c.judged.filter((j) => j.good).length;
   return `<section class="card"><header><h2>Ce qui t'a coûté le plus</h2></header>${c.findings.length ? findings(c.findings) : '<p>Aucune erreur assez nette pour être signalée sur cette partie.</p>'}${c.minor.length ? `<p class="small soft" style="margin-top:12px">Plus léger : ${esc(c.minor.map((m) => m.title.toLowerCase()).join(', '))}.</p>` : ''}</section>
+    ${c.role?.verdict ? `<section class="card"><header><h2>Ton travail avec ${esc(a.me.champ.name)}</h2><span class="badge ${c.role.score >= 0.7 ? 'ok' : c.role.score < 0.4 ? 'bad' : 'neu'}">${esc(c.role.verdict)}</span></header><p>${esc(c.role.what)}${c.role.fix ? ` <b>À travailler : ${esc(c.role.fix.label.toLowerCase())}.</b>` : ''}</p><button class="link" data-act="tab" data-tab="role" style="margin-top:8px">Voir le détail et tes cibles</button></section>` : ''}
     <section class="grid two"><div class="card"><h2>Qualité des décisions</h2>${c.index === null ? `<p class="soft" style="margin-top:8px">${plural(c.judged.length, 'situation jugeable', 'situations jugeables')} seulement : pas assez pour un indice honnête.</p>` : `<div class="row" style="margin:10px 0 8px;align-items:baseline"><span class="num" style="font-size:32px;line-height:1">${c.index}</span><span class="soft">sur 100, soit ${good} bonnes décisions sur ${c.judged.length}</span></div><div class="gauge"><i style="width:${c.index}%"></i></div>`}<p class="small soft" style="margin-top:10px">L'indice compte les morts évitables, les objectifs, les combats et les avantages numériques. Ton KDA et le résultat n'y entrent pas.</p></div>
     <div class="card"><h2>Points forts</h2>${a.strengths.length ? `<ul style="padding-left:18px;margin-top:8px">${a.strengths.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p class="soft" style="margin-top:8px">Rien de marquant cette fois.</p>'}</div></section>
     <section class="card"><h2>${a.goldIsEstimate ? 'Écart de valeur d\'objets entre les équipes' : 'Écart d\'or entre les équipes'}</h2><div style="height:8px"></div>${goldChart(a)}</section>
@@ -100,7 +101,7 @@ function economy(a) {
     <section class="card"><h2>${a.opponent ? `Toi et ${esc(a.opponent.champ.name)}` : 'Tes chiffres'}</h2><table style="max-width:640px"><thead><tr><th></th><th class="r">Toi</th>${a.opponent ? '<th class="r">Adversaire direct</th>' : ''}</tr></thead><tbody>${a.axes.map((x) => { const none = x.opp === null || x.opp === undefined; const better = none || x.me === x.opp ? 0 : (x.me > x.opp) === x.higher ? 1 : -1; return `<tr><td>${esc(x.label)}</td><td class="r num">${better > 0 ? '▲ ' : ''}${nf(x.me, x.me % 1 ? 1 : 0)}${x.unit}</td>${a.opponent ? `<td class="r num">${better < 0 ? '▲ ' : ''}${none ? '' : `${nf(x.opp, x.opp % 1 ? 1 : 0)}${x.unit}`}</td>` : ''}</tr>`; }).join('')}</tbody></table></section>`;
 }
 
-const TABS = { resume: ['Rapport', summary], morts: ['Morts', deaths], voie: ['Voie', lane], jungle: ['Jungle', jungle], objectifs: ['Objectifs', objectives], combats: ['Combats', fights], economie: ['Économie', economy] };
+const TABS = { resume: ['Rapport', summary], role: ['Ton rôle', roleView], morts: ['Morts', deaths], voie: ['Voie', lane], jungle: ['Jungle', jungle], objectifs: ['Objectifs', objectives], combats: ['Combats', fights], economie: ['Économie', economy] };
 
 export function detail(ui) {
   const a = ui.analysis;
@@ -109,5 +110,5 @@ export function detail(ui) {
   const head = `<div class="drag"></div><div style="padding:40px 4px 18px"><button class="link" data-act="back">Toutes les parties</button><div class="row" style="margin-top:14px;gap:18px">${champ(a.me?.champ, 'l')}<div><h1>${a.win === null ? 'Partie' : a.win ? 'Victoire' : 'Défaite'} avec ${esc(a.me?.champ.name)}</h1><p class="soft">${a.me ? `<span class="num">${a.me.k}/${a.me.d}/${a.me.a}</span>, ${nf(a.me.cs)} sbires, ` : ''}${esc(a.queue)}, ${mmss(a.duration)}, patch ${esc(a.patch)}</p>${a.me ? `<div class="row" style="gap:4px;margin-top:8px">${a.me.items.map((i) => item(i)).join('')}</div>` : ''}</div></div></div>`;
   if (a.unsupported) return `${head}<p class="err">${esc(a.unsupported)}</p>`;
   return `${head}${a.goldIsEstimate ? '<p class="err">Partie enregistrée en direct : l\'or est estimé d\'après la valeur des objets, et les positions sont inconnues.</p>' : ''}
-    <div class="tabs" role="tablist">${Object.entries(TABS).filter(([k]) => k !== 'jungle' || a.coach.jungle).map(([k, [l]]) => `<button role="tab" data-act="tab" data-tab="${k}" aria-selected="${ui.tab === k}">${l}</button>`).join('')}</div>${(TABS[ui.tab === 'jungle' && !a.coach.jungle ? 'resume' : ui.tab])[1](a)}`;
+    <div class="tabs" role="tablist">${Object.entries(TABS).filter(([k]) => !['jungle', 'role'].includes(k) || a.coach[k]).map(([k, [l]]) => `<button role="tab" data-act="tab" data-tab="${k}" aria-selected="${ui.tab === k}">${l}</button>`).join('')}</div>${(TABS[['jungle', 'role'].includes(ui.tab) && !a.coach[ui.tab] ? 'resume' : ui.tab])[1](a)}`;
 }

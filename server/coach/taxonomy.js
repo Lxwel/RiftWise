@@ -20,6 +20,7 @@ export const ERRORS = {
   blind: { title: 'Morts au-delà de la rivière sans balise', cat: 'Vision', severity: 2, needs: 'balises' },
   wave: { title: 'Retours qui perdent une vague', cat: 'Rappels', severity: 2, needs: 'achats' },
   lateobj: { title: 'Absent des objectifs après 20 minutes', cat: 'Mauvaise gestion des objectifs', severity: 2, needs: 'positions' },
+  target: { title: 'Combats sans atteindre leurs menaces', cat: 'Choix des cibles', severity: 2, needs: 'kills' },
   defence: { title: 'Objets défensifs inadaptés', cat: 'Achats', severity: 1, needs: 'dégâts' },
 };
 export const DEATH_CATS = {

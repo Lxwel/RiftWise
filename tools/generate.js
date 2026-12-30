@@ -138,7 +138,7 @@ export function toLcuGame(G, id, date) {
     participants: end.map((s) => {
       const d = statsOf(G, s); const it = s.items.map((i) => i[0]);
       return { participantId: s.p.id, teamId: s.p.team, championId: s.p.key, spell1Id: G.spells[s.p.role][0][0], spell2Id: G.spells[s.p.role][1][0], timeline: { lane: 'NONE', role: 'DUO' },
-        stats: { win: s.p.team === G.winner, kills: s.k, deaths: s.d, assists: s.a, totalMinionsKilled: s.p.role === 'JUNGLE' ? 25 : s.cs, neutralMinionsKilled: s.p.role === 'JUNGLE' ? Math.max(0, s.cs - 25) : 0, neutralMinionsKilledEnemyJungle: s.p.role === 'JUNGLE' ? 8 + (s.p.id * 7 + G.seed) % 20 : 0, goldEarned: Math.round(s.gold), champLevel: s.level, totalDamageDealtToChampions: d.dmg, physicalDamageDealtToChampions: d.phys, magicDamageDealtToChampions: d.magic, totalDamageTaken: Math.round(s.gold * 1.6), visionScore: G.vision(s.p, G.duration), wardsPlaced: Math.round(G.duration / 150), wardsKilled: 2, visionWardsBoughtInGame: s.p.role === 'UTILITY' ? 6 : 1, ...Object.fromEntries([0, 1, 2, 3, 4, 5].map((i) => [`item${i}`, it[i] || 0])), item6: 3340, perk0: G.runes[s.p.kind][0] } };
+        stats: { win: s.p.team === G.winner, kills: s.k, deaths: s.d, assists: s.a, totalMinionsKilled: s.p.role === 'JUNGLE' ? 25 : s.cs, neutralMinionsKilled: s.p.role === 'JUNGLE' ? Math.max(0, s.cs - 25) : 0, neutralMinionsKilledEnemyJungle: s.p.role === 'JUNGLE' ? 8 + (s.p.id * 7 + G.seed) % 20 : 0, goldEarned: Math.round(s.gold), champLevel: s.level, totalDamageDealtToChampions: d.dmg, physicalDamageDealtToChampions: d.phys, magicDamageDealtToChampions: d.magic, totalDamageTaken: Math.round(s.gold * ({ t: 2.5, p: 1.9 }[s.p.kind] || 1.3)), damageSelfMitigated: Math.round(s.gold * ({ t: 3.2, p: 1.6 }[s.p.kind] || 0.7)), timeCCingOthers: Math.round(({ t: 34, s: 30, m: 16, p: 12, a: 6 })[s.p.kind] * (1 + s.p.form) * G.duration / 1800), visionScore: G.vision(s.p, G.duration), wardsPlaced: Math.round(G.duration / 150), wardsKilled: 2, visionWardsBoughtInGame: s.p.role === 'UTILITY' ? 6 : 1, ...Object.fromEntries([0, 1, 2, 3, 4, 5].map((i) => [`item${i}`, it[i] || 0])), item6: 3340, perk0: G.runes[s.p.kind][0] } };
     }),
     participantIdentities: G.parts.map((p) => ({ participantId: p.id, player: { puuid: p === G.me ? 'demo-moi' : `demo-${p.id}`, summonerId: p.id, gameName: `Joueur ${p.id}`, tagLine: 'DEMO' } })),
   };
@@ -156,7 +156,10 @@ function extras(G) {
   return out;
 }
 
-export function toLcuTimeline(G, rich = true) {
+/** Dégâts fictifs reçus par la victime, dans la forme de Match-V5. */
+const received = (G, e, i) => { const R = rng(G.seed * 13 + i); return [e.killer, ...e.assists].map((id, n) => ({ basic: false, type: 'OTHER', name: 'x', spellName: '', spellSlot: 0, participantId: id, magicDamage: 0, trueDamage: 0, physicalDamage: Math.round((n ? 300 : 900) * (0.6 + R())) })).concat({ type: 'TOWER', participantId: 0, physicalDamage: 150, magicDamage: 0, trueDamage: 0 }); };
+
+export function toLcuTimeline(G, rich = true, detail = false) {
   const more = rich ? extras(G) : [];
   const frames = [];
   for (let t = 0; t <= G.duration + 59; t += 60) {
@@ -166,7 +169,7 @@ export function toLcuTimeline(G, rich = true) {
       participantFrames: Object.fromEntries(st.map((s) => [s.p.id, { participantId: s.p.id, position: { x: s.x, y: s.y }, currentGold: s.left, totalGold: Math.round(s.gold), level: s.level, xp: s.level * 700, minionsKilled: s.p.role === 'JUNGLE' ? Math.floor(s.cs * 0.12) : s.cs, jungleMinionsKilled: s.p.role === 'JUNGLE' ? Math.ceil(s.cs * 0.88) : 0 }])),
       events: G.events.filter((e) => e.t > t - 60 && e.t <= t).map((e) => {
         const b = { timestamp: Math.round(e.t * 1000), killerId: e.killer, assistingParticipantIds: e.assists, position: { x: e.x || 0, y: e.y || 0 } };
-        if (e.type === 'kill') return { ...b, type: 'CHAMPION_KILL', victimId: e.victim };
+        if (e.type === 'kill') return { ...b, type: 'CHAMPION_KILL', victimId: e.victim, ...(detail && { victimDamageReceived: received(G, e, Math.round(e.t)) }) };
         if (e.type === 'tower') return { ...b, type: 'BUILDING_KILL', buildingType: 'TOWER_BUILDING', teamId: e.team === 100 ? 200 : 100, laneType: { L: 'TOP_LANE', C: 'MID_LANE', R: 'BOT_LANE' }[e.lane] };
         return { ...b, type: 'ELITE_MONSTER_KILL', monsterType: TYPE[e.type], monsterSubType: SUB[e.sub] || '' };
       }).concat(more.filter((e) => e.timestamp > (t - 60) * 1000 && e.timestamp <= t * 1000)),

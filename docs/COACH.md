@@ -99,6 +99,19 @@ Trois priorités au plus. Les pourcentages sont calculés sur toutes tes morts d
 
 Chaque trait te compare à tes adversaires directs, dans les mêmes parties et au même poste. Dix parties au minimum. Un trait proche du milieu est « équilibré » et ne change aucun conseil. Les autres ajoutent une ligne « Pour toi » au plan de partie, établi avant la partie. Réglage : « Adapter les conseils à mon style de jeu ».
 
+## Travail du champion (`server/coach/role.js`)
+
+Huit rôles : tank, engagement, assassin, combattant, duelliste, mage, tireur, protection. Le rôle vient de la classe officielle du champion, corrigée à la main, puis des objets : un tank acheté en dégâts est jugé sur ses dégâts.
+
+- Quatre critères au plus, chacun avec son chiffre. Le premier est le cœur du rôle et compte double. Un critère « à corriger » empêche l'avis « rôle rempli ». Il faut deux ou trois critères mesurés pour donner un avis.
+- Les seuils (part égale de 20 %, 70 % de présence, etc.) sont des repères fixés à la main, pas des moyennes de joueurs.
+- **Encaisser en jungle** : le total de Riot inclut les camps. Le jungler est donc comparé au jungler adverse, pas à son équipe.
+- **Cibles** : les deux menaces sont les adversaires les mieux classés de « Qui viser en priorité », sur toute la partie. On compare ta présence sur leurs morts à ta présence sur les morts des autres, après 14:00 ou en combat groupé. Au moins quatre morts de chaque côté. Affiché sans jugement pour un tireur (il frappe ce qui est à portée) et un tank (il protège aussi).
+- **Part de tes dégâts** : `victimDamageReceived` de la chronologie Match-V5, donc avec une clé. Ne couvre que les ennemis morts. Les dégâts sur ceux qui survivent ne sont fournis nulle part.
+- **Soins et boucliers donnés aux alliés** : Match-V5 seulement. Demandé uniquement quand le champion joué protège.
+- Bilan par rôle dès cinq parties. Un critère à corriger dans 40 % des parties ou plus ajoute une ligne « Pour toi » au plan, seulement avec un champion de ce rôle. Le plan reste établi avant la partie.
+- Le détail Riot est demandé une fois par partie, pour les 40 plus récentes pendant l'analyse de l'historique.
+
 ## Menaces (`server/engine/threats.js`)
 
 Trois au plus, avec quoi faire à ton poste. Établi avant la partie avec les fiches champions. Le bilan en face à face vient de tes parties, à partir de trois.
